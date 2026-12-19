@@ -1650,7 +1650,13 @@ fun LayaDesktopApp() {
         playlistBusy = false
     }
 
-    /** Creates a playlist — on the account when there is one, otherwise here. */
+    fun playlistSession() = Triple(DesktopAccounts.activeAccountId(), DesktopAccounts.activeProfileId(), sessionRevision)
+
+    // A copied queue item may still name its former playlist and the account row it came from.
+    fun DesktopPlaylist.playbackRows() = songs.map {
+        it.copy(playbackSource = title, playbackSourceType = PlaybackSourceType.BROWSE, playbackSourceId = id, setVideoId = null)
+    }
+
     fun openPlaylist(playlist: DesktopPlaylist) {
         showCollection(
             DesktopCollection(
@@ -1659,7 +1665,7 @@ fun LayaDesktopApp() {
                 subtitle = DesktopStrings.plural("d_playlist_songs", playlist.songs.size, "Playlist • %1\$d song", "Playlist • %1\$d songs"),
                 thumbnailUrl = playlist.songs.firstOrNull()?.thumbnailUrl,
                 type = BrowseType.PLAYLIST,
-                songs = playlist.songs,
+                songs = playlist.playbackRows(),
             ),
         )
     }
@@ -1771,16 +1777,18 @@ fun LayaDesktopApp() {
         if (added.isEmpty()) return
         playlistBusy = true
         playlistError = null
-        val owner = activeAccountId
+        val owner = playlistSession()
         scope.launch {
             try {
                 val resolved = added.distinctBy { it.videoId }.map { song ->
+                    if (owner != playlistSession()) return@launch
                     accountTrack(song) ?: run {
                         playlistError = DesktopStrings["no_results", "No results"] + " · " + song.title
                         return@launch
                     }
                 }.distinctBy { it.videoId }
                 // Resolve the whole selection before changing any playlist. Never send local ids.
+                if (owner != playlistSession()) return@launch
                 val existing = YtMusicRepository.playlistEntries(playlist.browseId).getOrThrow()
                     .mapTo(HashSet()) { it.videoId }
                 val missing = resolved.filterNot { it.videoId in existing }
@@ -1789,7 +1797,7 @@ fun LayaDesktopApp() {
                     return@launch
                 }
                 for (batch in missing.chunked(50)) {
-                    if (owner != DesktopAccounts.activeAccountId()) return@launch
+                    if (owner != playlistSession()) return@launch
                     DesktopSearchClient.addToPlaylist(playlist.playlistId, batch.map(Song::videoId)).getOrThrow()
                     libraryStale = true
                 }
@@ -3565,7 +3573,7 @@ fun LayaDesktopApp() {
             val revised = local.copy(songs = local.songs.filterNot { it.videoId == song.videoId })
             playlists = playlists.map { if (it.id == browseId) revised else it }
             persistence.savePlaylists(playlists)
-            openedCollection?.takeIf { it.browseId == browseId }?.let { openedCollection = it.copy(songs = revised.songs) }
+            openedCollection?.takeIf { it.browseId == browseId }?.let { openedCollection = it.copy(songs = revised.playbackRows()) }
             return
         }
         val setVideoId = song.setVideoId ?: return
@@ -3633,6 +3641,8 @@ fun LayaDesktopApp() {
      * channel, signing out.
      */
     LaunchedEffect(activeAccountId, activeProfileId, sessionRevision) {
+        likedSyncJob?.cancel()
+        val syncingFor = playlistSession()
         youtubeSignedIn = DesktopYouTubeAuth.isSignedIn
         if (!DesktopYouTubeAuth.isSignedIn) {
             libraryState = UiState.Success(LibraryPage(emptyList(), emptyList(), emptyList()))
@@ -3641,7 +3651,7 @@ fun LayaDesktopApp() {
         libraryState = UiState.Loading
         DesktopSearchClient.library().fold(
             onSuccess = { page ->
-                // The continuation is a job to run, not page state — it is consumed below.
+                if (syncingFor != playlistSession()) return@LaunchedEffect
                 libraryState = UiState.Success(page.copy(likedContinuation = null))
                 DesktopTrackLog.log(
                     "library: ${page.likedSongs.size} liked, ${page.librarySongs.size} added, " +
@@ -3658,13 +3668,11 @@ fun LayaDesktopApp() {
                 // for its ids alone, so a liked track past the budget still reads as liked.
                 // Tied to the account it was fetched for: the liked set is one shared map, and a
                 // sync still running after a switch would seed it with a stranger's likes.
-                val syncingFor = activeAccountId
                 page.likedContinuation?.let { token ->
-                    likedSyncJob?.cancel()
                     likedSyncJob = scope.launch {
                         val extra = HashSet<String>()
                         DesktopSearchClient.syncLikedSongs(token) { songs ->
-                            if (syncingFor != DesktopAccounts.activeAccountId()) return@syncLikedSongs
+                            if (syncingFor != playlistSession()) return@syncLikedSongs
                             extra += songs.map { it.videoId }
                             val loaded = (libraryState as? UiState.Success)?.data ?: return@syncLikedSongs
                             libraryState = UiState.Success(loaded.copy(
@@ -3672,7 +3680,7 @@ fun LayaDesktopApp() {
                                 librarySongs = loaded.librarySongs.filterNot { it.videoId in extra },
                             ))
                         }
-                        if (syncingFor != DesktopAccounts.activeAccountId()) return@launch
+                        if (syncingFor != playlistSession()) return@launch
                         if (!likedIds.containsAll(extra)) {
                             likedIds = likedIds + extra
                             withContext(Dispatchers.IO) { persistence.saveLikedIds(likedIds) }

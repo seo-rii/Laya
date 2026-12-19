@@ -1,5 +1,7 @@
 package com.music.laya.desktop
 
+import com.music.laya.data.LosslessLookup
+import kotlinx.coroutines.currentCoroutineContext
 import com.music.laya.data.SourceHttpFailure
 import com.music.laya.data.model.SearchFilter
 import com.music.laya.data.model.SearchResult
@@ -676,6 +678,7 @@ internal object DesktopAddonSource {
         val tracks = client(config)
             .search(query, DesktopAddonClient.TIER_LOSSLESS)
             .getOrElse {
+                if (it !is DesktopAddonNotFound) currentCoroutineContext()[LosslessLookup]?.failed(it)
                 noteSourceFailure()
                 return@runCatching emptyList()
             }
@@ -747,7 +750,8 @@ internal object DesktopAddonSource {
         if (answer == null) {
             // A 404 is the addon saying it does not hold this one, which is a miss, not a fault.
             val failure = outcome.exceptionOrNull()
-            if (failure !is DesktopAddonNotFound) {
+            if (failure != null && failure !is DesktopAddonNotFound) {
+                currentCoroutineContext()[LosslessLookup]?.failed(failure)
                 DesktopTrackLog.log(
                     "${config.displayName}: stream failed for ${reference.trackId} — " +
                         "${failure?.javaClass?.simpleName}: ${redact(failure?.message)}",

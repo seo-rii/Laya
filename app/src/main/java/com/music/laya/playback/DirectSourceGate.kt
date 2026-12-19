@@ -1,5 +1,6 @@
 package com.music.laya.playback
 
+import com.music.laya.data.LosslessLookup
 import android.os.SystemClock
 import com.music.laya.data.NerdStats
 import com.music.laya.data.TrackLog
@@ -124,7 +125,7 @@ object DirectSourceGate {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    private class Lookup(val work: Deferred<SourceStream?>, val startedAtMs: Long)
+    private class Lookup(val work: Deferred<SourceStream?>, val startedAtMs: Long, val diagnostics: LosslessLookup)
 
     private val lookups = ConcurrentHashMap<String, Lookup>()
 
@@ -148,8 +149,10 @@ object DirectSourceGate {
         synchronized(missed) {
             missed[videoId]?.let { at -> if (SystemClock.elapsedRealtime() - at < MISS_KEPT_MS) return null }
         }
+        val diagnostics = LosslessLookup()
         val fresh = Lookup(
-            work = scope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) { find(videoId, target) },
+            diagnostics = diagnostics,
+            work = scope.async(TrackLog.about(videoId) + diagnostics, start = CoroutineStart.LAZY) { find(videoId, target) },
             startedAtMs = SystemClock.elapsedRealtime(),
         )
         val running = lookups.putIfAbsent(videoId, fresh)
@@ -160,6 +163,7 @@ object DirectSourceGate {
             fresh.work.start()
         }
         val lookup = running ?: fresh
+        NerdStats.observeLossless(videoId, lookup.diagnostics)
         val waited = SystemClock.elapsedRealtime() - lookup.startedAtMs
         return withTimeoutOrNull(LOOKUP_TIMEOUT_MS - waited) { lookup.work.await() }
     }
@@ -211,6 +215,7 @@ object DirectSourceGate {
             mediaId = videoId,
             target = target,
             inFlight = stillLooking(videoId),
+            diagnostics = NerdStats.losslessLookups.value[videoId] ?: LosslessLookup(),
             playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
         )
         if (!pending) NerdStats.onLosslessRaceEnd(videoId)

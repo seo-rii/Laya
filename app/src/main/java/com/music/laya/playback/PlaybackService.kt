@@ -1,5 +1,6 @@
 package com.music.laya.playback
 
+import com.music.laya.data.LosslessLookup
 import com.music.laya.data.SongInfoRepository
 import com.music.laya.data.spotify.SpotifyAccount
 import com.music.laya.data.settings.MusicVideoChoice
@@ -1549,8 +1550,9 @@ class PlaybackService : MediaLibraryService() {
                 } else {
                     null
                 }
+                val diagnostics = LosslessLookup()
                 val resolved = try {
-                    runBlocking(about) {
+                    runBlocking(about + diagnostics) {
                         withTimeout(RESOLVE_TIMEOUT_MS) {
                             if (directYouTube) {
                                 SourceResolver.youtubeFallback(
@@ -1590,6 +1592,7 @@ class PlaybackService : MediaLibraryService() {
                         inFlight = late,
                         playing = lossy.format,
                         servedBy = lossy.sourceConfigId,
+                        diagnostics = diagnostics,
                     )
                     if (!handed) late.cancel()
                 }
@@ -5720,7 +5723,9 @@ class PlaybackService : MediaLibraryService() {
         // [SourceResolver.bestAcross]. Handed to [QualityUpgrade] so the FLAC
         // swaps in the moment it lands, with no wait before the first note.
         val late = CompletableDeferred<SourceStream?>()
-        val lookup = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
+        val diagnostics = LosslessLookup()
+        NerdStats.observeLossless(videoId, diagnostics)
+        val lookup = scope.async(Dispatchers.IO + TrackLog.about(videoId) + diagnostics) {
             withTimeoutOrNull(SUBSTITUTE_TIMEOUT_MS) { SourceResolver.substituteForYouTube(target, late) }
         }
         // Started now rather than after the modules have had their say, and
@@ -5781,6 +5786,7 @@ class PlaybackService : MediaLibraryService() {
                     about = videoId,
                 )
                 val handed = QualityUpgrade.settledForLess(
+                    diagnostics = diagnostics,
                     mediaId = videoId,
                     target = target,
                     inFlight = CompletableDeferred(quick),
@@ -5821,6 +5827,7 @@ class PlaybackService : MediaLibraryService() {
             // beats going back to YouTube for one. Worth a second look, and
             // with this lookup already finished that look starts from scratch.
             val settled = QualityUpgrade.settledForLess(
+                diagnostics = diagnostics,
                 mediaId = videoId,
                 target = target,
                 inFlight = late,
@@ -5839,6 +5846,7 @@ class PlaybackService : MediaLibraryService() {
         // be waited on rather than repeated; one that already finished with
         // nothing leaves the second look to find its own candidates.
         val pending = QualityUpgrade.settledForLess(
+            diagnostics = diagnostics,
             mediaId = videoId,
             target = target,
             inFlight = lookup.takeIf { lookup.isActive },

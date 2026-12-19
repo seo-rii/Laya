@@ -1,5 +1,7 @@
 package com.music.laya.desktop
 
+import com.music.laya.data.LosslessStatus
+import kotlin.test.assertNull
 import com.music.laya.data.model.Song
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -15,6 +17,22 @@ import kotlin.test.assertTrue
 class DesktopResolutionTest {
     private val source = DesktopSourceConfig("catalogue", DesktopSourceKind.ADDON)
     private val song = Song("module:id", "Song", "Artist", null)
+
+    @Test
+    fun `a rate limit on the upcoming deck stays with the promoted request`() = runBlocking {
+        val decks = DesktopDeckResolutions(this)
+        try {
+            val incoming = decks.prepareNext()
+            incoming.matches(song.videoId, source) { throw DesktopAddonUnavailable("private", 429) }.await()
+            assertNull(decks.current.lossless.fallback.value)
+            decks.promote(incoming)
+            assertEquals(LosslessStatus.RATE_LIMITED, decks.current.lossless.fallback.value)
+            assertNull(decks.replaceCurrent().lossless.fallback.value)
+        } finally {
+            decks.clearNext()
+            decks.current.cancel()
+        }
+    }
 
     @Test
     fun `the first race and its upgrade join a single catalogue lookup`() = runBlocking {

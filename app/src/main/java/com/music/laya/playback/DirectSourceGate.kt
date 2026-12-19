@@ -145,7 +145,11 @@ object DirectSourceGate {
      * one search. Null means nothing had it in time; the caller falls back to
      * YouTube and says so with [startedOnYouTube].
      */
-    suspend fun lookup(videoId: String, target: TrackMatcher.Target): SourceStream? {
+    suspend fun lookup(
+        videoId: String,
+        target: TrackMatcher.Target,
+        onLookup: (LosslessLookup) -> Unit = {},
+    ): SourceStream? {
         synchronized(missed) {
             missed[videoId]?.let { at -> if (SystemClock.elapsedRealtime() - at < MISS_KEPT_MS) return null }
         }
@@ -163,7 +167,9 @@ object DirectSourceGate {
             fresh.work.start()
         }
         val lookup = running ?: fresh
-        NerdStats.observeLossless(videoId, lookup.diagnostics)
+        // AudioCache can prime the same track before playback. Only the player publishes
+        // diagnostics, and it adopts the lookup it actually joined.
+        onLookup(lookup.diagnostics)
         val waited = SystemClock.elapsedRealtime() - lookup.startedAtMs
         return withTimeoutOrNull(LOOKUP_TIMEOUT_MS - waited) { lookup.work.await() }
     }
@@ -210,12 +216,12 @@ object DirectSourceGate {
      * so it gets the second look it would get with the setting off. A lookup
      * still running is handed over and swaps in when it lands.
      */
-    fun startedOnYouTube(videoId: String, target: TrackMatcher.Target) {
+    fun startedOnYouTube(videoId: String, target: TrackMatcher.Target, diagnostics: LosslessLookup) {
         val pending = QualityUpgrade.settledForLess(
             mediaId = videoId,
             target = target,
             inFlight = stillLooking(videoId),
-            diagnostics = NerdStats.losslessLookups.value[videoId] ?: LosslessLookup(),
+            diagnostics = diagnostics,
             playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
         )
         if (!pending) NerdStats.onLosslessRaceEnd(videoId)

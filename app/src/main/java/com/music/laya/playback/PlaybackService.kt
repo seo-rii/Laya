@@ -5625,9 +5625,11 @@ class PlaybackService : MediaLibraryService() {
      * one case handed to [QualityUpgrade].
      */
     private suspend fun resolveDirect(videoId: String, target: TrackMatcher.Target): Resolved {
-        val direct = runCatching { DirectSourceGate.lookup(videoId, target) }
+        var diagnostics = LosslessLookup()
+        val direct = runCatching { DirectSourceGate.lookup(videoId, target) { diagnostics = it } }
             .onFailure { if (it is CancellationException) throw it }
             .getOrNull()
+        NerdStats.observeLossless(videoId, diagnostics)
         if (direct != null) return Resolved.Module(direct)
         val running = DirectSourceGate.stillLooking(videoId)
         TrackLog.d(
@@ -5647,7 +5649,7 @@ class PlaybackService : MediaLibraryService() {
             // YouTube can't serve it either: a lookup still running is all that's left.
             return Resolved.Module(running?.await() ?: throw e)
         }
-        DirectSourceGate.startedOnYouTube(videoId, target)
+        DirectSourceGate.startedOnYouTube(videoId, target, diagnostics)
         return Resolved.YouTube(url)
     }
 

@@ -7,6 +7,7 @@ import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
@@ -58,6 +59,27 @@ class LosslessLookupTest {
             next.failed(IOException())
             assertNull(NerdStats.losslessLookups.value["playing"]?.fallback?.value)
             assertEquals(LosslessStatus.NETWORK_ERROR, NerdStats.losslessLookups.value["next"]?.fallback?.value)
+        } finally {
+            NerdStats.forgetLastSession()
+        }
+    }
+
+    @Test
+    fun retriesAndReadAheadKeepTheCurrentDiagnosticAtCapacity() {
+        try {
+            NerdStats.forgetLastSession()
+            NerdStats.onTrackTransition("current")
+            val current = LosslessLookup()
+            NerdStats.observeLossless("current", current)
+            repeat(63) { NerdStats.observeLossless("prefetch-$it", LosslessLookup()) }
+            val retry = LosslessLookup()
+            NerdStats.observeLossless("prefetch-1", retry)
+            assertEquals(64, NerdStats.losslessLookups.value.size)
+            NerdStats.observeLossless("next", LosslessLookup())
+            assertEquals(64, NerdStats.losslessLookups.value.size)
+            assertSame(current, NerdStats.losslessLookups.value["current"])
+            assertSame(retry, NerdStats.losslessLookups.value["prefetch-1"])
+            assertNull(NerdStats.losslessLookups.value["prefetch-0"])
         } finally {
             NerdStats.forgetLastSession()
         }

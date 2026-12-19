@@ -247,7 +247,10 @@ object NerdStats {
 
     fun observeLossless(mediaId: String, lookup: LosslessLookup) {
         losslessLookups.update { current ->
-            (if (current.size >= 64) current - current.keys.first() else current) + (mediaId to lookup)
+            // A retry replaces its own entry. A prefetch must never evict the playing item.
+            val entries = current - mediaId
+            val retained = if (entries.size < 64) entries else entries - entries.keys.first { it != activeMediaId }
+            retained + (mediaId to lookup)
         }
     }
 

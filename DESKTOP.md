@@ -35,6 +35,35 @@ The desktop app bundles wireguard-go and a userspace network stack. End users
 can select a WireGuard profile in Laya without installing Go or a separate VPN client.
 Keep personal profiles outside the source tree.
 
+### Connecting from Laya
+
+1. In Settings, open **Network** and choose **Proxy, WireGuard and connection tests**.
+2. Choose **Connect with a .conf file**. Use a WireGuard profile with an interface address,
+   an IP address for DNS, a private key and at least one peer with a public key, endpoint
+   and allowed IPs. The routes must cover the DNS server and the YouTube destinations.
+   Host-side commands such as `PostUp` and `PreDown` are rejected.
+3. Wait for **Connected**. Laya verifies a TCP connection to `music.youtube.com` through
+   the tunnel. The optional connection test checks the current route without account data.
+4. Use **Disconnect** to return to the startup proxy or system settings. Closing the dialog
+   keeps the session running. Quitting Laya stops it. Select the file again after a restart.
+
+The tunnel takes priority over the saved HTTP proxy for new HTTPS connections to
+YouTube and its media hosts. An already open stream may continue on its original route.
+Startup and tunnel errors block new requests to those hosts until a successful reconnect
+or an explicit disconnect. Other apps and the system routing table are unchanged.
+
+Laya passes the profile through a private pipe and does not save a copy. The helper uses
+the host resolver to find a peer specified by hostname. It resolves media destinations
+through the profile DNS server. Its temporary loopback listener accepts HTTPS CONNECT
+only for port 443 on `youtube.com`, `youtubei.googleapis.com`, `googlevideo.com`,
+`ytimg.com` and their subdomains. Other local processes that know the port can also
+reach this restricted listener while the session is running.
+
+### Building and testing
+
+Run `go test ./...` from `desktopApp/native/wireguard` to exercise the parser,
+the local bridge and two in-memory WireGuard peers. The tests use synthetic keys.
+
 `:desktopApp:processResources` runs `:desktopApp:buildWireGuard` automatically.
 The task builds [the Go module](desktopApp/native/wireguard) with `CGO_ENABLED=0`,
 `-trimpath`, `-mod=readonly` and `-buildvcs=false`. Gradle tracks the toolchain

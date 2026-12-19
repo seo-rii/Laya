@@ -966,7 +966,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var songMenuJob: Job? = null
 
-    /** In-flight liked-library continuation sync — see [syncLikedMusic]. */
+    /** In-flight liked-library continuation sync — see [fetchLibrary]. */
     private var likedSyncJob: Job? = null
 
     /**
@@ -2153,37 +2153,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun fetchLibrary(identity: String?) {
         val next = YtMusicRepository.library().fold(
             onSuccess = { page ->
-                // Liked Music is published with just its first page on the tab;
-                // the rest of the collection is synced into LikeState here, in
-                // this ViewModel's scope, so it is cancelled with the screen and
-                // a liked track past the first page still reads as liked.
-                page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
                 if (page.isEmpty) UiState.Error(text(R.string.library_empty))
-                else UiState.Success(page.copy(likedContinuation = null))
+                else UiState.Success(page)
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
-        if (identity == listenerKey()) _library.value = next
-    }
-
-    /**
-     * Follows Liked Music's continuation chain to exhaustion, seeding each
-     * page's ids into [LikeState] so every liked track reads as liked.
-     *
-     * Scoped to [viewModelScope] — a re-fetch of the library cancels and
-     * replaces it, and it dies with the screen. It only ever seeds ids, never
-     * retaining the full songs for pages already behind the tab.
-     *
-     * [identity] is the listener this token belongs to, checked before every
-     * page: [LikeState] is a single shared map, not scoped per account, so a
-     * sync still in flight when the listener switches must stop rather than
-     * go on seeding the old account's likes into the new one's session.
-     */
-    private fun syncLikedMusic(identity: String?, token: String) {
+        if (identity != listenerKey()) return
         likedSyncJob?.cancel()
+        if (next !is UiState.Success) {
+            _library.value = next
+            return
+        }
+        val first = next.data
+        _library.value = UiState.Success(first.copy(likedContinuation = null))
+        val token = first.likedContinuation ?: return
         likedSyncJob = viewModelScope.launch {
-            YtMusicRepository.syncLikedMusic(token) { next ->
-                if (identity != listenerKey()) null else YtMusicRepository.moreSongs(next).getOrNull()
+            // Keep the first page responsive. Check the listener again after every network call
+            // before updating either the rows or the shared rating map.
+            YtMusicRepository.syncLikedMusic(token) { nextToken ->
+                if (identity != listenerKey()) return@syncLikedMusic null
+                val page = YtMusicRepository.moreSongs(nextToken).getOrNull() ?: return@syncLikedMusic null
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (identity != listenerKey()) return@syncLikedMusic null
+                val current = (_library.value as? UiState.Success)?.data ?: return@syncLikedMusic null
+                val overrides = LikeState.overrides.value
+                val merged = (current.likedSongs + page.songs).distinctBy { it.videoId }
+                    .filter { (overrides[it.videoId] ?: LikeStatus.LIKE) == LikeStatus.LIKE }
+                _library.value = UiState.Success(current.copy(likedSongs = merged))
+                page
             }
         }
     }

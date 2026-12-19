@@ -84,8 +84,12 @@ fun String.matchesCanvasName(other: String): Boolean {
 fun canvasMatches(gotName: String, gotArtists: List<String>, wantName: String, wantArtist: String): Boolean {
     if (!gotName.matchesCanvasName(wantName)) return false
     val wanted = splitArtists(wantArtist)
+    if (wanted.isEmpty()) return false
     val credited = gotArtists.map { it.normalizeForMatch() }
-    return wanted.isNotEmpty() && credited.containsAll(wanted)
+    if (credited.containsAll(wanted)) return true
+    // A provider can credit a single act whose name contains a separator, e.g. Earth, Wind & Fire.
+    val wholeCredit = normalizeMusicText(wantArtist).trim()
+    return gotArtists.any { normalizeMusicText(it).trim() == wholeCredit }
 }
 
 /**
@@ -103,7 +107,7 @@ fun String.bareTitle(): String =
  * so comparing the joined strings would fail on formatting alone.
  */
 fun splitArtists(raw: String): List<String> =
-    raw.trim().split(ARTIST_SEPARATORS)
+    normalizeMusicText(raw).trim().split(ARTIST_SEPARATORS)
         .map { it.normalizeForMatch() }
         .filter { it.isNotBlank() }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import com.music.laya.data.LikeState
 import com.music.laya.data.YtMusicRepository
 import com.music.laya.data.model.LikeStatus
+import com.music.laya.data.model.Song
 import com.music.laya.data.settings.AppSettings
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -66,29 +67,44 @@ object LikedDownloads {
 
     /** Re-read after a confirmed like, finishing the current track before switching snapshots. */
     private suspend fun synchronize(context: Context, valid: () -> Boolean) {
-        if (!valid()) return
-        val seen = hashSetOf<String>()
-        val tokens = hashSetOf<String>()
-        var page = YtMusicRepository.browseSongs(YtMusicRepository.LIKED_MUSIC).getOrNull() ?: return
-        while (valid()) {
-            for (song in page.songs) {
-                currentCoroutineContext().ensureActive()
-                if (!valid()) return
-                val id = song.videoId
-                if (id.isBlank() || !seen.add(id) || id in Downloads.saved.value) continue
-                if ((LikeState.overrides.value[id] ?: LikeStatus.LIKE) != LikeStatus.LIKE) continue
-                // Keep only one automatic transfer in flight; never own a pre-existing manual job.
-                val ticket = Any()
-                if (!Downloads.enqueueAutomatic(context, song, ticket)) continue
-                try {
-                    Downloads.active.map { it[id] }.first { it !is DownloadState.Queued && it !is DownloadState.Running }
-                } finally {
-                    Downloads.cancelAutomatic(id, ticket)
-                }
+        visitLikedTracks(
+            valid = valid,
+            load = { token ->
+                if (token == null) YtMusicRepository.browseSongs(YtMusicRepository.LIKED_MUSIC).getOrNull()
+                else YtMusicRepository.moreSongs(token).getOrNull()
+            },
+        ) { song ->
+            val id = song.videoId
+            if (id in Downloads.saved.value) return@visitLikedTracks
+            if ((LikeState.overrides.value[id] ?: LikeStatus.LIKE) != LikeStatus.LIKE) return@visitLikedTracks
+            // Keep only one automatic transfer in flight. Never own a pre-existing manual job.
+            val ticket = Any()
+            if (!Downloads.enqueueAutomatic(context, song, ticket)) return@visitLikedTracks
+            try {
+                Downloads.active.map { it[id] }.first { it !is DownloadState.Queued && it !is DownloadState.Running }
+            } finally {
+                Downloads.cancelAutomatic(id, ticket)
             }
-            val token = page.continuation?.takeIf { it.isNotBlank() && tokens.add(it) } ?: return
-            if (!valid()) return
-            page = YtMusicRepository.moreSongs(token).getOrNull() ?: return
         }
+    }
+}
+
+internal suspend fun visitLikedTracks(
+    valid: () -> Boolean,
+    load: suspend (String?) -> YtMusicRepository.SongPage?,
+    download: suspend (Song) -> Unit,
+) {
+    val seen = hashSetOf<String>()
+    val tokens = hashSetOf<String>()
+    var token: String? = null
+    while (valid()) {
+        currentCoroutineContext().ensureActive()
+        val page = load(token) ?: return
+        for (song in page.songs) {
+            currentCoroutineContext().ensureActive()
+            if (!valid()) return
+            if (song.videoId.isNotBlank() && seen.add(song.videoId)) download(song)
+        }
+        token = page.continuation?.takeIf { it.isNotBlank() && tokens.add(it) } ?: return
     }
 }

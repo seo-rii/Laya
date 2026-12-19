@@ -31,8 +31,8 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.painterResource
 
 fun main() {
-    DesktopNetwork.install()
     // Before any WebView exists, so the sign-in window can start over with an empty jar.
+    DesktopNetwork.install()
     DesktopWebCookies.install()
     DesktopLossless.install()
     DesktopWindowVisibility.install()

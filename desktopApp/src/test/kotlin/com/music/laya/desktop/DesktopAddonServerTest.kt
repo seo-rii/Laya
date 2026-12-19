@@ -2,8 +2,10 @@ package com.music.laya.desktop
 
 import com.music.laya.data.model.SearchResult
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,6 +18,37 @@ import kotlin.test.assertTrue
  * passthrough that decides which tier an addon is actually asked for.
  */
 class DesktopAddonServerTest {
+
+    @Test
+    fun `concurrent lookups share one bounded retry sequence after a rate limit and outage`() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val calls = AtomicInteger()
+        server.createContext("/lookup") { exchange ->
+            when (calls.incrementAndGet()) {
+                1 -> {
+                    exchange.responseHeaders.add("Retry-After", "0")
+                    exchange.sendResponseHeaders(429, -1)
+                }
+                2 -> exchange.sendResponseHeaders(503, -1)
+                else -> {
+                    val body = """{"url":"https://example.invalid/a.flac"}""".toByteArray()
+                    exchange.sendResponseHeaders(200, body.size.toLong())
+                    exchange.responseBody.use { it.write(body) }
+                }
+            }
+            exchange.close()
+        }
+        server.start()
+        try {
+            val client = DesktopAddonClient("http://127.0.0.1:${server.address.port}/lookup", apiKey = "test")
+            val rows = List(2) { async { client.stream("id", "LOSSLESS").getOrThrow() } }
+            rows.forEach { assertEquals("https://example.invalid/a.flac", it.await().url) }
+            assertEquals(3, calls.get())
+        } finally {
+            server.stop(0)
+        }
+    }
+
 
     @Test
     fun `an addon supplies searchable tracks and a playable stream`() = runBlocking {

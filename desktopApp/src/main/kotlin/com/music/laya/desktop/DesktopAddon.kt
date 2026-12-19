@@ -3,6 +3,7 @@ package com.music.laya.desktop
 import com.music.laya.data.model.SearchFilter
 import com.music.laya.data.model.SearchResult
 import com.music.laya.data.model.Song
+import com.music.laya.data.sources.addon.addonRetryDelayMs
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
@@ -472,22 +473,20 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
                 code in 200..299 -> return@withContext response.bodyAsText().takeIf { it.isNotBlank() }
                     ?: throw DesktopAddonException("Empty response")
                 code == 404 -> throw DesktopAddonNotFound()
-                code >= 500 -> throw DesktopAddonUnavailable("HTTP $code")
-                code != 429 -> throw DesktopAddonException("HTTP $code")
-                attempt >= MAX_RETRIES -> throw DesktopAddonUnavailable("This addon is rate limiting Laya")
-                else -> retryAfterMs(response.headers["Retry-After"], attempt)
+                else -> addonRetryDelayMs(code, response.headers["Retry-After"], attempt)
+                    ?: when {
+                        code == 429 -> throw DesktopAddonUnavailable("This addon is rate limiting Laya")
+                        code >= 500 -> throw DesktopAddonUnavailable("HTTP $code")
+                        else -> throw DesktopAddonException("HTTP $code")
+                    }
             }
-            quietUntilMs = System.currentTimeMillis() + wait
+            // Rate limits affect the whole provider. An individual gateway failure need only
+            // hold up this request.
+            if (code == 429) quietUntilMs = System.currentTimeMillis() + wait else delay(wait)
             attempt++
         }
         @Suppress("UNREACHABLE_CODE")
         throw DesktopAddonException("unreachable")
-    }
-
-    /** How long to wait after a 429, from the header when it sent one. */
-    private fun retryAfterMs(header: String?, attempt: Int): Long {
-        val stated = header?.trim()?.toDoubleOrNull()?.times(1000)?.toLong()
-        return (stated ?: (BACKOFF_BASE_MS shl attempt)).coerceIn(BACKOFF_BASE_MS, BACKOFF_CAP_MS)
     }
 
     /** Parts joined length-prefixed, so no byte a part may contain can act as a delimiter. */
@@ -516,9 +515,6 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
         private const val ATMOS_NEVER = "0"
         private val ATMOS_OFF = Regex("0|false|off|no|none|never|stereo", RegexOption.IGNORE_CASE)
         private const val MANIFEST_SUFFIX = "/manifest.json"
-        private const val MAX_RETRIES = 2
-        private const val BACKOFF_BASE_MS = 500L
-        private const val BACKOFF_CAP_MS = 8_000L
         internal val USER_AGENT = "Laya/v${System.getProperty("laya.version") ?: "1.10.1"}"
         private const val PROBE_QUERY = "music"
 

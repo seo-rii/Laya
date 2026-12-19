@@ -432,32 +432,21 @@ class AddonClient(rawBaseUrl: String, userAgent: String = "", apiKey: String = "
                             ?: throw AddonException("Empty response")
                     }
                     response.code == 404 -> throw AddonNotFound()
-                    // A 5xx is a server having a bad minute and will be tried
-                    // again on the next track; a 4xx is this app asking for
-                    // something it will never be given — a wrong URL, a token
-                    // that has expired — and no amount of retrying fixes it.
-                    // The sources screen renders the two differently, and
-                    // painting a transient outage as a configuration error
-                    // sends people to re-paste a URL that was always correct.
-                    response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
-                    response.code != 429 -> throw AddonException("HTTP ${response.code}")
-                    attempt >= MAX_RETRIES -> throw AddonUnavailable("This addon is rate limiting Laya")
-                    else -> retryAfterMs(response.header("Retry-After"), attempt)
+                    else -> addonRetryDelayMs(response.code, response.header("Retry-After"), attempt)
+                        ?: when {
+                            response.code == 429 -> throw AddonUnavailable("This addon is rate limiting Laya")
+                            response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
+                            else -> throw AddonException("HTTP ${response.code}")
+                        }
                 }
             }
-            TrackLog.w(TAG, "  ⏳ addon rate limited (429) on ${redact(url)}; waiting ${wait}ms (attempt ${attempt + 1})")
-            quietUntilMs = currentTimeMillis() + wait
+            TrackLog.w(TAG, "  ⏳ addon HTTP ${response.code} on ${redact(url)}; waiting ${wait}ms (attempt ${attempt + 1})")
+            if (response.code == 429) quietUntilMs = currentTimeMillis() + wait else delay(wait)
             attempt++
         }
         // Unreachable: every path out of the loop returns or throws.
         @Suppress("UNREACHABLE_CODE")
         throw AddonException("unreachable")
-    }
-
-    /** How long to wait after a 429, from the header when it sent one. */
-    private fun retryAfterMs(header: String?, attempt: Int): Long {
-        val stated = header?.trim()?.toDoubleOrNull()?.times(1000)?.toLong()
-        return (stated ?: (BACKOFF_BASE_MS shl attempt)).coerceIn(BACKOFF_BASE_MS, BACKOFF_CAP_MS)
     }
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
@@ -579,10 +568,6 @@ class AddonClient(rawBaseUrl: String, userAgent: String = "", apiKey: String = "
          * look arriving at the same track moments later.
          */
         const val STREAM_TTL_MS = 5 * 60 * 1000L
-
-        private const val MAX_RETRIES = 2
-        private const val BACKOFF_BASE_MS = 500L
-        private const val BACKOFF_CAP_MS = 8_000L
 
         /** What an addon is asked with when its config names no agent of its own. */
         val DEFAULT_USER_AGENT: String get() = "Laya/v${SourceRegistry.host.appVersion}"

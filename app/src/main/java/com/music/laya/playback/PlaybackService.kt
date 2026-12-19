@@ -3771,6 +3771,7 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         // Karaoke is for one song: the next starts with it off.
+        AudioCache.protectPlayback(mediaItem?.localConfiguration?.uri?.takeIf { it.scheme == "laya" }?.getQueryParameter("v") ?: mediaItem?.mediaId)
         Karaoke.trackChanged(mediaItem?.mediaId)
         val exoPlayer = player ?: return
         syncBoundedContextCursor(exoPlayer, mediaItem)
@@ -8024,6 +8025,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        AudioCache.protectPlayback(null)
         AudioCache.onPinned = null
         WearBridge.attachStreams(null)
         WearBridge.releaseSpeaker()

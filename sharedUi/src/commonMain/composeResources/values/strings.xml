@@ -1149,4 +1149,7 @@
     <string name="stop_using_folder_subtitle">Local Music goes back to Laya’s own folder</string>
     <string name="download_likes">Automatically download liked songs</string>
     <string name="download_likes_summary">Includes existing likes for this profile. Uses the download network setting above. Turning this off keeps saved files.</string>
+    <string name="audio_cache_retention">Remove unused cached audio after</string>
+    <string name="audio_cache_retention_summary">Checks daily and when changed. Keeps downloads and the playing song.</string>
+    <string name="audio_cache_days">%1$d days</string>
 </resources>

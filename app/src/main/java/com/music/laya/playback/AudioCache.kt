@@ -40,6 +40,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -263,6 +264,39 @@ object AudioCache {
             AppSettings.audioCacheLimitBytes.collect { maxBytes ->
                 evictor.maxBytes = maxBytes
                 evictor.applyNow(cache)
+            }
+        }
+        scope.launch {
+            AppSettings.cacheRetentionDays.collectLatest { days ->
+                if (days <= 0) return@collectLatest
+                while (true) {
+                    expireOldAudio(System.currentTimeMillis() - days * DAY_MS)
+                    delay(DAY_MS)
+                }
+            }
+        }
+    }
+
+    private const val DAY_MS = 86_400_000L
+
+    fun protectPlayback(id: String?) {
+        if (evictor.playingId == id) return
+        evictor.playingId = id
+        if (::cache.isInitialized) scope.launch { evictor.applyNow(cache) }
+    }
+
+    /** Age out whole renditions. Never unlink files outside the streaming cache. */
+    private suspend fun expireOldAudio(cutoff: Long) {
+        val candidates = cache.keys.mapNotNull { key ->
+            cache.getCachedSpans(key).maxOfOrNull { it.lastTouchTimestamp }?.let { key to it }
+        }
+        for (key in expiredAudio(candidates, cutoff, evictor.playingId)) {
+            coroutineContext.ensureActive()
+            synchronized(cache) {
+                val touched = cache.getCachedSpans(key).maxOfOrNull { it.lastTouchTimestamp } ?: return@synchronized
+                if (touched in 1L until cutoff && !playingEntry(key, evictor.playingId)) {
+                    runCatching { cache.removeResource(key) }.onSuccess { _contentsChanged.value++ }
+                }
             }
         }
     }

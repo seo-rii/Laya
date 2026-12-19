@@ -1628,6 +1628,20 @@ fun SettingsScreen(
         val unlimitedLabel = stringResource(Res.string.song_cache_unlimited)
         val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
         if (host.hasSongCache) SearchableSettingsGroup(search, SettingsCategory.STORAGE, header = stringResource(Res.string.storage)) {
+            if (host.hasCacheRetention) {
+                val days by AppSettings.cacheRetentionDays.collectAsStateWithLifecycle()
+                val retentionTitle = stringResource(Res.string.audio_cache_retention)
+                row(retentionTitle, "cache", "cleanup", "days") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Cached,
+                        title = retentionTitle,
+                        subtitle = stringResource(Res.string.audio_cache_retention_summary),
+                        value = if (days == 0) stringResource(Res.string.off)
+                            else stringResource(Res.string.audio_cache_days, days),
+                        onClick = AppSettings::cycleCacheRetention,
+                    )
+                }
+            }
             val showCacheFolderTitle = stringResource(Res.string.show_cache_folder)
             if (host.hasCacheFolder) row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
                 SettingsRow(

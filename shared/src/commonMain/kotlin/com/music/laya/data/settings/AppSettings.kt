@@ -674,6 +674,7 @@ object AppSettings {
      * Disk budget for cached audio. [AudioCache][com.music.laya.playback.AudioCache] evicts past it.
      * [UNLIMITED_CACHE_LIMIT_BYTES] means no ceiling of the app's own.
      */
+    val cacheRetentionDays = MutableStateFlow(0)
     val audioCacheLimitBytes = MutableStateFlow(DEFAULT_CACHE_LIMIT_BYTES)
 
     /**
@@ -1118,6 +1119,7 @@ object AppSettings {
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
         paxSenixApiKey.value = prefs.getString(KEY_PAXSENIX_API_KEY, "").orEmpty()
         com.music.laya.data.lyrics.PaxSenix.setApiKey(paxSenixApiKey.value)
+        cacheRetentionDays.value = prefs.getInt(KEY_CACHE_RETENTION, 0).takeIf { it in setOf(7, 30, 90) } ?: 0
         audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
         lastfmEnabled.value = prefs.getBoolean(KEY_LASTFM_ENABLED, false)
@@ -1785,6 +1787,17 @@ object AppSettings {
         prefs.edit().putLong(KEY_CACHE_LIMIT, clamped).apply()
     }
 
+    fun cycleCacheRetention() {
+        val days = when (cacheRetentionDays.value) {
+            0 -> 7
+            7 -> 30
+            30 -> 90
+            else -> 0
+        }
+        cacheRetentionDays.value = days
+        prefs.edit().putInt(KEY_CACHE_RETENTION, days).apply()
+    }
+
     private fun clampCacheLimit(value: Long): Long =
         if (value > MAX_CACHE_LIMIT_BYTES) UNLIMITED_CACHE_LIMIT_BYTES
         else value.coerceAtLeast(DEFAULT_CACHE_LIMIT_BYTES)
@@ -2401,6 +2414,7 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_PLAYER = "lock_screen_player"
     private const val KEY_LOCK_SCREEN_LYRICS_INTERACTIVE = "lock_screen_lyrics_interactive"
     private const val KEY_LOCK_SCREEN_PROGRESS = "lock_screen_progress"
+    private const val KEY_CACHE_RETENTION = "cache_retention_days"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
     private const val KEY_SYSTEM_FONT = "system_font"

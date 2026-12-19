@@ -76,6 +76,7 @@ interface SettingsHost {
     val bitPerfect: StateFlow<BitPerfectUi>? get() = null
     /** Sets the DAC's own attenuator while direct USB output holds it. */
     fun setDacVolumeDb(db: Double) {}
+    val hasCacheRetention: Boolean get() = false
     val hasSongCache: Boolean get() = false
     /** false hides "Show cache folder": only Android lists cached songs as a library folder. */
     val hasCacheFolder: Boolean get() = false

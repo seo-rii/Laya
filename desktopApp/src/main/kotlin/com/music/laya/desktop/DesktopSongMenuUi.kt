@@ -108,6 +108,7 @@ internal data class DesktopSongActions(
     val onSleepAfterTrack: () -> Unit,
     val onShare: (Song) -> Unit,
     /** The account history page's own row: take a track off the history. */
+    val onRemoveFromPlaylist: ((Song) -> Unit)? = null,
     val onRemoveFromHistory: ((Song) -> Unit)? = null,
 )
 
@@ -254,6 +255,7 @@ internal fun DesktopSongMenuFor(
         onSleepTimer = { actions.onSleepTimer(it); close() },
         onSleepAfterTrack = { actions.onSleepAfterTrack(); close() },
         onShare = { actions.onShare(menuSong); close() },
+        onRemoveFromPlaylist = actions.onRemoveFromPlaylist?.let { remove -> { remove(menuSong); close() } },
         onRemoveFromHistory = actions.onRemoveFromHistory?.let { remove -> { remove(menuSong); close() } },
         onMore = onMore,
         onSwitchLyricsQueue = onSwitchLyricsQueue?.let { { it(); close() } },
@@ -299,6 +301,7 @@ internal fun DesktopSongMenu(
     onSleepTimer: (Int?) -> Unit,
     onSleepAfterTrack: () -> Unit,
     onShare: () -> Unit,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
     onRemoveFromHistory: (() -> Unit)? = null,
     /** Opens the player's own overflow; null on a menu raised from a list. */
     onMore: (() -> Unit)? = null,
@@ -442,8 +445,6 @@ internal fun DesktopSongMenu(
                 onClick = onToggleDislike,
             )
         }
-        // A local file has no YouTube identity, but a playlist kept on this computer holds it
-        // all the same; the dialog offers only those for it.
         DesktopMenuRow(Icons.AutoMirrored.Rounded.PlaylistAdd, DesktopStrings["add_to_playlist", "Add to playlist"], onClick = onAddToPlaylist)
         DesktopMenuDivider()
 
@@ -554,6 +555,9 @@ internal fun DesktopSongMenu(
         ) { pickingSleepTimer = true }
         if (!isOffline) {
             DesktopMenuRow(Icons.Rounded.Share, DesktopStrings["share", "Share"], onClick = onShare)
+        }
+        onRemoveFromPlaylist?.let {
+            DesktopMenuRow(Icons.AutoMirrored.Rounded.PlaylistPlay, DesktopStrings["remove_from_playlist"], onClick = it)
         }
         if (onRemoveFromHistory != null) DesktopMenuDivider()
         onRemoveFromHistory?.let {

@@ -43,6 +43,9 @@ import com.music.laya.ui.replay.ReplayCreditCard
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import com.music.laya.data.YtMusicRepository
+import com.music.laya.data.accountTrack
+import com.music.laya.data.libraryIndex
+import com.music.laya.data.libraryMatches
 import com.music.laya.data.stats.ListenIdentity
 import com.music.laya.data.model.EntityType
 import com.music.laya.data.model.SearchHistoryEntity
@@ -1665,8 +1668,7 @@ fun LayaDesktopApp() {
         val name = title.trim()
         if (name.isBlank()) return
         val seeds = playlistSongs()
-        // A track from another source cannot go in an account playlist, so the playlist made to
-        // hold it is one kept here.
+        // Keep the existing local creation path for device files and signed-out users.
         if (!DesktopYouTubeAuth.isSignedIn || seeds.any { !DesktopSearchClient.isVideoId(it.videoId) }) {
             val made = DesktopPlaylist(title = name, songs = seeds.distinctBy(Song::videoId))
             playlists = playlists + made
@@ -1769,14 +1771,37 @@ fun LayaDesktopApp() {
         if (added.isEmpty()) return
         playlistBusy = true
         playlistError = null
+        val owner = activeAccountId
         scope.launch {
-            DesktopSearchClient.addToPlaylist(playlist.playlistId, added.map(Song::videoId).distinct())
-                .onSuccess { closePlaylistDialogs() }
-                .onFailure {
-                    DesktopTrackLog.log("playlist: could not add ${added.size} track(s): ${it.message}")
-                    playlistBusy = false
-                    playlistError = it.message ?: "Could not add to ${playlist.title}"
+            try {
+                val resolved = added.distinctBy { it.videoId }.map { song ->
+                    accountTrack(song) ?: run {
+                        playlistError = DesktopStrings["no_results", "No results"] + " · " + song.title
+                        return@launch
+                    }
+                }.distinctBy { it.videoId }
+                // Resolve the whole selection before changing any playlist. Never send local ids.
+                val existing = YtMusicRepository.playlistEntries(playlist.browseId).getOrThrow()
+                    .mapTo(HashSet()) { it.videoId }
+                val missing = resolved.filterNot { it.videoId in existing }
+                if (missing.isEmpty()) {
+                    playlistError = DesktopStrings["song_already_in_playlist", "Already in playlist"]
+                    return@launch
                 }
+                for (batch in missing.chunked(50)) {
+                    if (owner != DesktopAccounts.activeAccountId()) return@launch
+                    DesktopSearchClient.addToPlaylist(playlist.playlistId, batch.map(Song::videoId)).getOrThrow()
+                    libraryStale = true
+                }
+                closePlaylistDialogs()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                playlistError = playlist.title + " · " + DesktopStrings["failed", "Failed"] +
+                    " · " + DesktopStrings["try_again", "Try again"]
+            } finally {
+                playlistBusy = false
+            }
         }
     }
 
@@ -3534,27 +3559,43 @@ fun LayaDesktopApp() {
     }
 
     /** Takes one row back out of the playlist it is being read in. */
-    fun removeFromOpenPlaylist(song: Song) {
-        val collection = openedCollection ?: return
+    fun removePlaylistEntry(browseId: String, song: Song) {
+        val local = playlists.firstOrNull { it.id == browseId }
+        if (local != null) {
+            val revised = local.copy(songs = local.songs.filterNot { it.videoId == song.videoId })
+            playlists = playlists.map { if (it.id == browseId) revised else it }
+            persistence.savePlaylists(playlists)
+            openedCollection?.takeIf { it.browseId == browseId }?.let { openedCollection = it.copy(songs = revised.songs) }
+            return
+        }
         val setVideoId = song.setVideoId ?: return
         scope.launch {
             // A Spotify page's rows carry their track uri in setVideoId.
-            val spotifyId = collection.browseId.takeIf { it.startsWith(SPOTIFY_PAGE_PREFIX) }?.removePrefix(SPOTIFY_PAGE_PREFIX)
+            val spotifyId = browseId.takeIf { it.startsWith(SPOTIFY_PAGE_PREFIX) }?.removePrefix(SPOTIFY_PAGE_PREFIX)
+            if (spotifyId == null && YtMusicRepository.playlistOwned(browseId).getOrNull() != true) {
+                DesktopPlayerHost.showMessage(DesktopStrings["remove_from_playlist"] + " · " + DesktopStrings["failed"])
+                return@launch
+            }
             (spotifyId?.let { runCatching { SpotifyAccount.remove(it, listOf(setVideoId)) } }
                 ?: DesktopSearchClient.removeFromPlaylist(
-                    collection.playlistId,
+                    browseId.removePrefix("VL"),
                     listOf(setVideoId to song.videoId),
                 )).onSuccess {
+                libraryStale = true
                 val current = openedCollection
-                if (current != null && current.browseId == collection.browseId) {
+                if (current != null && current.browseId == browseId) {
                     openedCollection = current.copy(
                         songs = current.songs.filterNot { it.setVideoId == setVideoId },
                     )
                 }
             }.onFailure {
-                DesktopTrackLog.log("playlist: could not remove ${song.videoId}: ${it.message}")
+                DesktopPlayerHost.showMessage(DesktopStrings["remove_from_playlist"] + " · " + DesktopStrings["failed"])
             }
         }
+    }
+
+    fun removeFromOpenPlaylist(song: Song) {
+        openedCollection?.let { removePlaylistEntry(it.browseId, song) }
     }
 
     /**
@@ -3622,7 +3663,15 @@ fun LayaDesktopApp() {
                     likedSyncJob?.cancel()
                     likedSyncJob = scope.launch {
                         val extra = HashSet<String>()
-                        DesktopSearchClient.syncLikedIds(token, onIds = { ids -> extra += ids })
+                        DesktopSearchClient.syncLikedSongs(token) { songs ->
+                            if (syncingFor != DesktopAccounts.activeAccountId()) return@syncLikedSongs
+                            extra += songs.map { it.videoId }
+                            val loaded = (libraryState as? UiState.Success)?.data ?: return@syncLikedSongs
+                            libraryState = UiState.Success(loaded.copy(
+                                likedSongs = (loaded.likedSongs + songs).distinctBy { it.videoId },
+                                librarySongs = loaded.librarySongs.filterNot { it.videoId in extra },
+                            ))
+                        }
                         if (syncingFor != DesktopAccounts.activeAccountId()) return@launch
                         if (!likedIds.containsAll(extra)) {
                             likedIds = likedIds + extra
@@ -3756,6 +3805,10 @@ fun LayaDesktopApp() {
         sleepAfterTrack = sleepAfterTrack,
         onToggleDislike = ::toggleDislike,
         onAddToPlaylist = { playlistTarget = it },
+        onRemoveFromPlaylist = song.playbackSourceId?.takeIf { id ->
+            playlists.any { it.id == id } || (song.setVideoId != null &&
+                (SpotifyAccount.ownsPage(id) || (youtubeSignedIn && accountPlaylists.any { it.browseId == id })))
+        }?.let { id -> { row -> removePlaylistEntry(id, row) } },
         onDownload = ::downloadSong,
         onRemoveDownload = ::removeDownload,
         onStartRadio = ::startRadio,
@@ -6842,11 +6895,16 @@ private fun DesktopLocalMusicPage(
         )
     }
     var drillDown by remember(persistenceKey) { mutableStateOf<Pair<String, List<Song>>?>(null) }
-    val filteredSongs = remember(songs, sort, searchQuery) {
+    val matches = remember(songs, sort, searchQuery) {
         songs.sortedForDesktopLibrary(sort).filter { song ->
-            searchQuery.isBlank() || song.title.contains(searchQuery, true) || song.artist.contains(searchQuery, true) ||
-                song.albumName.orEmpty().contains(searchQuery, true)
+            libraryMatches(song.title, searchQuery) || libraryMatches(song.artist, searchQuery) ||
+                libraryMatches(song.albumName.orEmpty(), searchQuery)
         }
+    }
+    var initial by remember(searchQuery, selectedTab, songs) { mutableStateOf<Char?>(null) }
+    val sections = remember(matches) { matches.map { libraryIndex(it.title) }.distinct().sorted() }
+    val filteredSongs = remember(matches, initial) {
+        if (initial == null) matches else matches.filter { libraryIndex(it.title) == initial }
     }
     val artists = remember(filteredSongs) {
         filteredSongs.groupBy { it.artist.ifBlank { "On This Computer" } }
@@ -6895,6 +6953,18 @@ private fun DesktopLocalMusicPage(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            if (selectedTab == 0 && drillDown == null && sections.size > 1) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(sections.size) { index ->
+                        val letter = sections[index]
+                        FilterChip(
+                            selected = initial == letter,
+                            onClick = { initial = letter.takeUnless { it == initial } },
+                            label = { Text(letter.toString()) },
+                        )
+                    }
+                }
+            }
             if (songs.isEmpty()) {
                 DesktopEmptyPage(emptyIcon, emptyTitle, emptyDescription)
             } else if (drillDown != null) {

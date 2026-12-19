@@ -32,13 +32,17 @@ private val deluxeEdition = Regex("""\bdeluxe\b|디럭스|デラックス|豪华
 private val editionSuffix = Regex(
     """\s*(?:[-–—]\s*|[(\[]\s*)(?:explicit|clean|deluxe|standard|expanded)(?:\s+(?:edition|version))?\s*[)\]]?\s*$""",
 )
-private val explicitEdition = Regex("""(?:^|[\s(\[•·])explicit(?:[\s)\]•·]|$)""")
-private val cleanEdition = Regex("""(?:^|[\s(\[•·])clean(?:[\s)\]•·]|$)""")
+// A field such as "Clean Bandit" is an artist credit, not an edition label.
+private fun editionLabel(name: String) = Regex(
+    """(?:^|[(\[•·|–—-])\s*$name(?:\s+(?:edition|version))?\s*(?:$|[)\]•·|])""",
+)
+private val explicitEdition = editionLabel("explicit")
+private val cleanEdition = editionLabel("clean")
 
 /** Use the release's subtitle, never its name, for type and date ("1989" is a title). */
 internal fun releaseInfo(title: String, subtitle: String, date: String? = null, explicit: Boolean? = null): ReleaseInfo {
     val text = normalizeMusicText(subtitle)
-    val release = normalizeMusicText(title)
+    val release = normalizeMusicText(title).trim()
     val type = when {
         ep.containsMatchIn(text) -> ReleaseKind.EP
         single.containsMatchIn(text) -> ReleaseKind.SINGLE
@@ -47,7 +51,7 @@ internal fun releaseInfo(title: String, subtitle: String, date: String? = null, 
     }
     val parts = (date?.let { datePattern.find(it) } ?: datePattern.find(text))?.groupValues
     val key = parts?.let { it[1].toInt() * 10000 + (it[2].toIntOrNull() ?: 0) * 100 + (it[3].toIntOrNull() ?: 0) }
-    val label = text + " " + editionSuffix.find(release)?.value.orEmpty()
+    val label = text + " • " + release.substring(baseTitle(release).length)
     return ReleaseInfo(
         type, key,
         when {
@@ -59,8 +63,16 @@ internal fun releaseInfo(title: String, subtitle: String, date: String? = null, 
     )
 }
 
-internal fun albumFamily(title: String): String =
-    normalizeMusicText(title).replace(editionSuffix, "").trim()
+internal fun albumFamily(title: String): String = baseTitle(normalizeMusicText(title).trim())
+
+/** Edition flags can be stacked in either order, e.g. "Reasons (Clean) [Deluxe Edition]". */
+private fun baseTitle(normalized: String): String {
+    var base = normalized
+    while (true) {
+        val suffix = editionSuffix.find(base) ?: return base
+        base = base.substring(0, suffix.range.first).trimEnd()
+    }
+}
 
 /** A preview may know the artwork while a later grid gives the date and badge. */
 internal fun ShelfItem.mergeRelease(other: ShelfItem): ShelfItem {

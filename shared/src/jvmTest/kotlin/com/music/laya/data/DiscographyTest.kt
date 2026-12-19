@@ -132,11 +132,18 @@ class DiscographyTest {
     }
 
     @Test
+    fun editionFlagsDoNotComeFromAnArtistNameAndSurviveStackedLabels() {
+        assertNull(releaseInfo("Reasons", "Album • Clean Bandit • 2024").explicit)
+        assertEquals("Clean · Deluxe", releaseInfo("Reasons (Clean) [Deluxe Edition]", "Album").edition)
+        assertEquals("Explicit · Deluxe", releaseInfo("Reasons (Deluxe) - Explicit", "Album").edition)
+    }
+
+    @Test
     fun albumVersionsExcludeTheCurrentAlbumAndOtherRecommendations() {
         val response = Json.parseToJsonElement(
             """{"header":{"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"봄날"}]}}},
                  "contents":[{"musicCarouselShelfRenderer":{"contents":[
-                    ${card("MPREcurrent", "봄날")},${card("MPREother", "봄날 (Deluxe)")},${card("MPREunrelated", "밤")}
+                    ${card("MPREcurrent", "봄날")},${card("MPREother", "봄날 (Deluxe) [Clean]")},${card("MPREunrelated", "밤")}
                  ]}}]}""",
         ).jsonObject
         val versions = InnertubeParser.parseAlbumVersions(response, "MPREcurrent")

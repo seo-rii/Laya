@@ -4642,8 +4642,16 @@ private fun LayaApp(
             // page the account can actually edit, and only for a row that
             // carries the per-entry id a removal is expressed in.
             val sourcePlaylist = if (fromPlayer) song.playbackSourceId else detail?.browseId
-            val editable = viewModel.editablePlaylist(sourcePlaylist)
-                ?.takeIf { song.setVideoId != null }
+            val ownership by viewModel.playlistOwned.collectAsStateWithLifecycle()
+            LaunchedEffect(sourcePlaylist, song.setVideoId, signedIn, activeAccountId, activeProfileId, playlists) {
+                if (sourcePlaylist != null && song.setVideoId != null && signedIn) {
+                    if (playlists.isEmpty()) viewModel.loadPlaylists()
+                    viewModel.resolvePlaylistOwnership(sourcePlaylist)
+                }
+            }
+            val editable = sourcePlaylist?.takeIf { id ->
+                song.setVideoId != null && (ownership[id] == true || SpotifyAccount.ownsPage(id))
+            }?.let(viewModel::editablePlaylist)
             // Asked of the cache's index off the main thread as the menu opens,
             // so "Remove from cache" is only offered for a track it holds.
             // Re-asked when the cache changes, which is what drops the row

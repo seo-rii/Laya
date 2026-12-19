@@ -1247,6 +1247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 videoIds = listOfNotNull(matched?.videoId),
             ).fold(
                 onSuccess = { playlistId ->
+                    if (owner != listenerKey()) return@launch
                     // Nothing to look up for a playlist this account has just
                     // made: it is the owner by construction, so its card is
                     // editable the moment it appears rather than one request
@@ -1354,6 +1355,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     videoIds = initialBatch,
                 ).fold(
                     onSuccess = { playlistId ->
+                        if (owner != listenerKey()) return@launch
                         if (accountIds.size > 50) {
                             accountIds.drop(50).chunked(50).forEach { chunk ->
                                 if (owner != listenerKey()) return@launch
@@ -1362,6 +1364,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 }
                             }
                         }
+                        if (owner != listenerKey()) return@launch
                         setPlaylistOwned("VL$playlistId", true)
                         libraryStale = true
                         val created = UserPlaylist(
@@ -1676,9 +1679,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (browseId in _playlistOwned.value || browseId in ownershipInFlight) return
         if (_playlists.value.none { it.browseId == browseId }) return
         ownershipInFlight += browseId
+        val owner = listenerKey()
         viewModelScope.launch {
             YtMusicRepository.playlistOwned(browseId).onSuccess { owned ->
-                if (owned != null) setPlaylistOwned(browseId, owned)
+                if (owned != null && owner == listenerKey()) setPlaylistOwned(browseId, owned)
             }
             // Released either way. A failed lookup that stayed marked would
             // never be retried, leaving Rename off the user's own playlist for
@@ -2196,7 +2200,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val overrides = LikeState.overrides.value
                 val merged = (current.likedSongs + page.songs).distinctBy { it.videoId }
                     .filter { (overrides[it.videoId] ?: LikeStatus.LIKE) == LikeStatus.LIKE }
-                _library.value = UiState.Success(current.copy(likedSongs = merged))
+                val liked = merged.mapTo(HashSet()) { it.videoId }
+                _library.value = UiState.Success(current.copy(
+                    likedSongs = merged,
+                    librarySongs = current.librarySongs.filterNot { it.videoId in liked },
+                ))
                 page
             }
         }

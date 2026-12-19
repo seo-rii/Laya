@@ -1,0 +1,122 @@
+package com.music.laya.desktop
+
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class DesktopWireGuardTest {
+    private val video = URI("https://video.googlevideo.com/videoplayback")
+    private val other = URI("https://example.com")
+    private val peer = TunnelState.Connected(InetSocketAddress("127.0.0.1", 4321))
+
+    @Test
+    fun aCapturedSelectorFollowsTheTunnelAndBlocksStaleConnections() {
+        var state: TunnelState = TunnelState.Off
+        val saved = InetSocketAddress.createUnresolved("proxy.example", 8080)
+        val selector = YouTubeProxy(saved, null) { state }
+        val original = selector.select(video).single()
+        assertEquals(saved, original.address())
+        state = peer
+        val active = selector.select(video).single()
+        assertEquals(Proxy.Type.HTTP, active.type())
+        assertEquals(peer.address, active.address())
+        assertTrue(selector.permits(video, active))
+        assertFalse(selector.permits(video, original))
+        assertFalse(selector.permits(video, Proxy.NO_PROXY))
+        assertEquals(Proxy.NO_PROXY, selector.select(other).single())
+        listOf(TunnelState.Starting, TunnelState.Failed, TunnelState.InvalidProfile).forEach {
+            state = it
+            val blocked = selector.select(video).single()
+            assertEquals(0, (blocked.address() as InetSocketAddress).port)
+            assertFalse(selector.permits(video, original))
+            assertFalse(selector.permits(video, active))
+            assertFalse(selector.permits(video, Proxy.NO_PROXY))
+            assertTrue(selector.permits(other, Proxy.NO_PROXY))
+        }
+        state = TunnelState.Off
+        assertEquals(original, selector.select(video).single())
+    }
+
+    @Test
+    fun acceptsOnlyBoundedLoopbackReplies() {
+        assertEquals(peer, tunnelReply("READY 4321\n".byteInputStream()))
+        assertEquals(TunnelState.InvalidProfile, tunnelReply("ERROR PROFILE\n".byteInputStream()))
+        for (line in listOf("READY 0", "READY 65536", "READY 1:443", "READY 1 extra", "ERROR CONNECT", "s".repeat(4096))) {
+            assertEquals(TunnelState.Failed, tunnelReply("$line\n".byteInputStream()))
+        }
+        assertEquals(TunnelState.Failed, tunnelReply("READY 42".byteInputStream()))
+    }
+
+    @Test
+    fun replacingOrStoppingAProfileRetiresItsWorkerAndRejectsLateUpdates() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val closed = CompletableDeferred<Unit>()
+        val tunnel = DesktopWireGuard(run = { file, publish ->
+            if (file.toString() == "first") {
+                started.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    publish(TunnelState.InvalidProfile)
+                    closed.complete(Unit)
+                }
+            } else {
+                closed.await()
+                publish(peer)
+                awaitCancellation()
+            }
+        })
+        try {
+            withTimeout(5_000) {
+                tunnel.connect(Path.of("first"))
+                started.await()
+                tunnel.connect(Path.of("second"))
+                tunnel.status.first { it == peer }
+                tunnel.disconnect()
+                assertEquals(TunnelState.Off, tunnel.status.value)
+            }
+        } finally {
+            tunnel.shutdown()
+        }
+        assertEquals(TunnelState.Off, tunnel.status.value)
+    }
+
+    @Test
+    fun anUnexpectedExitDoesNotRestoreTheOrdinaryRoute() = runBlocking {
+        val tunnel = DesktopWireGuard(run = { _, publish -> publish(peer) })
+        try {
+            tunnel.connect(Path.of("profile"))
+            withTimeout(5_000) { tunnel.status.first { it == TunnelState.Failed } }
+            assertFalse(YouTubeProxy(null, null) { tunnel.status.value }.permits(video, Proxy.NO_PROXY))
+        } finally {
+            tunnel.shutdown()
+        }
+    }
+
+    @Test
+    fun bundledEngineRejectsAnInvalidProfileWithoutNeedingAnInstalledVpn() = runBlocking {
+        // A cross-built binary is packaged for the target and cannot run on the build host.
+        val file = Files.createTempFile("laya-invalid-", ".conf")
+        try {
+            Files.writeString(file, "[Interface]\nPrivateKey = invalid\n")
+            val states = mutableListOf<TunnelState>()
+            withContext(Dispatchers.IO) { runWireGuard(file) { states.add(it) } }
+            assertEquals(listOf<TunnelState>(TunnelState.InvalidProfile), states)
+        } finally {
+            Files.deleteIfExists(file)
+        }
+    }
+}

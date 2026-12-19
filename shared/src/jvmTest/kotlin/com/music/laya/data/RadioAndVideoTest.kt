@@ -54,6 +54,16 @@ class RadioAndVideoTest {
     }
 
     @Test
+    fun aHistoryRowCanBeItsOwnVideoWhenConfirmedByTheVideoCatalogue() = runBlocking {
+        val restored = song.copy(isVideo = false, videoType = null)
+        val own = upload.copy(videoId = restored.videoId)
+        assertEquals(own, YtMusicRepository.findVideo(restored) { listOf(own) })
+        assertNull(YtMusicRepository.findVideo(restored) {
+            listOf(restored, own.copy(videoType = "ATV"), own.copy(title = "밤 (Official Audio)"))
+        })
+    }
+
+    @Test
     fun realUploadIsPreferredToAnOfficialLyricVideo() = runBlocking {
         val lyric = official.copy(title = "밤 (Lyrics)")
         assertEquals(upload, YtMusicRepository.findVideo(song) { listOf(lyric, upload) })

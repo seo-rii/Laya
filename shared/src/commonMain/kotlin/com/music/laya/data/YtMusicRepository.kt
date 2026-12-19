@@ -601,8 +601,14 @@ object YtMusicRepository {
         var bestScore = Int.MIN_VALUE
         for (query in TrackMatcher.queries(target)) {
             for (row in fetch(query)) {
-                if (row.videoId == song.videoId || row.videoType == "ATV" || row.isStillPictureUpload()) continue
+                if (row.videoId.isBlank() || row.videoType == "ATV" || row.isStillPictureUpload()) continue
                 val video = if (row.isVideo) row else row.copy(isVideo = true, isVideoOrigin = true)
+                // History and queue rows can lose their video flag. Both players use a verified
+                // same-id hit to show the current upload's picture without replacing the track.
+                if (row.videoId == song.videoId) {
+                    if (row.isVideo || row.videoType == "OMV" || row.videoType == "UGC") return video
+                    continue
+                }
                 val candidate = RecordingIdentity(video)
                 val official = video.videoType == "OMV"
                 // A matching runtime alone must never vouch for a fan upload.

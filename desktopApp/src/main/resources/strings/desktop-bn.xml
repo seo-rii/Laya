@@ -222,8 +222,10 @@
     <string name="network_proxy_error">সঠিক হোস্ট ও ১ থেকে ৬৫৫৩৫-এর মধ্যে একটি পোর্ট লিখুন।</string>
     <string name="network_save_failed">প্রক্সি সেটিংস সংরক্ষণ করা যায়নি।</string>
     <string name="network_diagnostics">অ্যাকাউন্টের তথ্য না পাঠিয়ে এই পথে YouTube সংযোগ পরীক্ষা করুন।</string>
-    <string name="network_wireguard">WireGuard বা সিস্টেমের VPN সেটিংস খুলুন</string>
-    <string name="network_wireguard_unavailable">WireGuard প্রোফাইল বেছে নিতে আপনার VPN অ্যাপ খুলুন।</string>
+    <string name="network_wireguard">.conf ফাইল দিয়ে সংযোগ করুন</string>
+    <string name="network_wireguard_help">YouTube ও মিডিয়ার নতুন সংযোগে প্রক্সির আগে WireGuard ব্যবহার করা হয়। প্রোফাইলটি শুধু এই সেশনের জন্য মেমরিতে থাকে।</string>
+    <string name="network_wireguard_invalid">প্রোফাইলটি সঠিক নয়। .conf ফাইল ও DNS পরীক্ষা করুন। স্বাভাবিক সংযোগে ফিরতে সংযোগ বিচ্ছিন্ন করুন।</string>
+    <string name="network_wireguard_failed">টানেলটি উপলভ্য নয়। পুনরায় সংযোগ বা সংযোগ বিচ্ছিন্ন না করা পর্যন্ত YouTube বন্ধ থাকবে।</string>
     <string name="network_webview2_title">WebView2-তে লসলেস উৎস যাচাই করুন</string>
     <string name="network_webview2_detail">শুধু Windows-এর জন্য। WebView2 না থাকলে ডিফল্ট ব্রাউজার খুলবে।</string>
     <string name="youtube_search_failed">YouTube-এ অনুসন্ধান করা যায়নি। আবার চেষ্টা করুন।</string>

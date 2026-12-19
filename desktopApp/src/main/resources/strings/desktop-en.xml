@@ -222,8 +222,10 @@
     <string name="network_proxy_error">Enter a valid host and port from 1 to 65535.</string>
     <string name="network_save_failed">Could not save the proxy settings.</string>
     <string name="network_diagnostics">Test this route to YouTube without sending account data.</string>
-    <string name="network_wireguard">Open WireGuard or system VPN settings</string>
-    <string name="network_wireguard_unavailable">Open your VPN client to select a WireGuard profile.</string>
+    <string name="network_wireguard">Connect with a .conf file</string>
+    <string name="network_wireguard_help">WireGuard takes priority over the proxy for new YouTube and media connections. Laya keeps the profile in memory for this session only.</string>
+    <string name="network_wireguard_invalid">Invalid profile. Check the .conf file and DNS. Disconnect to resume normal access.</string>
+    <string name="network_wireguard_failed">Tunnel unavailable. YouTube is blocked until you reconnect or disconnect.</string>
     <string name="network_webview2_title">Verify lossless sources in WebView2</string>
     <string name="network_webview2_detail">Windows only. Use the default browser if WebView2 is unavailable.</string>
     <string name="youtube_search_failed">YouTube search failed. Try again.</string>

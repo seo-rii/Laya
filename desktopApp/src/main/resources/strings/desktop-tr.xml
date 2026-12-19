@@ -222,8 +222,10 @@
     <string name="network_proxy_error">Geçerli bir sunucu ve 1 ile 65535 arasında bir port girin.</string>
     <string name="network_save_failed">Proxy ayarları kaydedilemedi.</string>
     <string name="network_diagnostics">Hesap verilerini göndermeden bu yolla YouTube bağlantısını test edin.</string>
-    <string name="network_wireguard">WireGuard’ı veya sistem VPN ayarlarını aç</string>
-    <string name="network_wireguard_unavailable">WireGuard profili seçmek için VPN uygulamanızı açın.</string>
+    <string name="network_wireguard">.conf dosyasıyla bağlan</string>
+    <string name="network_wireguard_help">Yeni YouTube ve medya bağlantılarında WireGuard, proxy sunucusundan önceliklidir. Profil yalnızca bu oturum süresince bellekte tutulur.</string>
+    <string name="network_wireguard_invalid">Profil geçersiz. .conf dosyasını ve DNS ayarlarını kontrol edin. Normal erişim için bağlantıyı kesin.</string>
+    <string name="network_wireguard_failed">Tünel kullanılamıyor. Yeniden bağlanana veya bağlantıyı kesene kadar YouTube engellenir.</string>
     <string name="network_webview2_title">Kayıpsız kaynakları WebView2 ile doğrula</string>
     <string name="network_webview2_detail">Yalnızca Windows. WebView2 yoksa varsayılan tarayıcı açılır.</string>
     <string name="youtube_search_failed">YouTube araması başarısız oldu. Tekrar deneyin.</string>

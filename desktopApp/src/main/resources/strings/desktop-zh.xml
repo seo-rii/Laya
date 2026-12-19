@@ -220,8 +220,10 @@
     <string name="network_proxy_error">请输入有效的主机和 1 到 65535 之间的端口。</string>
     <string name="network_save_failed">无法保存代理设置。</string>
     <string name="network_diagnostics">不发送账号信息，测试通过此路径连接 YouTube。</string>
-    <string name="network_wireguard">打开 WireGuard 或系统 VPN 设置</string>
-    <string name="network_wireguard_unavailable">请在 VPN 客户端选择 WireGuard 配置。</string>
+    <string name="network_wireguard">使用 .conf 文件连接</string>
+    <string name="network_wireguard_help">新建 YouTube 和媒体连接时，WireGuard 优先于代理。配置仅在本次会话期间保留在内存中。</string>
+    <string name="network_wireguard_invalid">配置无效。请检查 .conf 文件和 DNS。断开连接可恢复正常访问。</string>
+    <string name="network_wireguard_failed">隧道不可用。重新连接或断开之前，将阻止访问 YouTube。</string>
     <string name="network_webview2_title">在 WebView2 中验证无损音源</string>
     <string name="network_webview2_detail">仅限 Windows。若 WebView2 不可用，将打开默认浏览器。</string>
     <string name="youtube_search_failed">YouTube 搜索失败，请重试。</string>

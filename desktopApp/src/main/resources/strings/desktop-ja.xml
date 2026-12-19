@@ -220,8 +220,10 @@
     <string name="network_proxy_error">有効なホストと 1〜65535 のポートを入力してください。</string>
     <string name="network_save_failed">プロキシ設定を保存できませんでした。</string>
     <string name="network_diagnostics">アカウント情報を送信せずにこの経路で YouTube への接続をテストします。</string>
-    <string name="network_wireguard">WireGuard またはシステムの VPN 設定を開く</string>
-    <string name="network_wireguard_unavailable">VPN アプリで WireGuard プロファイルを選択してください。</string>
+    <string name="network_wireguard">.conf ファイルで接続</string>
+    <string name="network_wireguard_help">YouTube とメディアへの新しい接続ではプロキシより WireGuard が優先されます。プロファイルはこのセッション中のみメモリに保持されます。</string>
+    <string name="network_wireguard_invalid">プロファイルが無効です。.conf ファイルと DNS を確認してください。切断すると通常の接続に戻ります。</string>
+    <string name="network_wireguard_failed">トンネルを利用できません。再接続または切断するまで YouTube への通信はブロックされます。</string>
     <string name="network_webview2_title">WebView2 でロスレス音源の認証を行う</string>
     <string name="network_webview2_detail">Windows 専用です。WebView2 が利用できない場合は既定のブラウザを開きます。</string>
     <string name="youtube_search_failed">YouTube 検索に失敗しました。もう一度お試しください。</string>

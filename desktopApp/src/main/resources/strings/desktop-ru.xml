@@ -226,8 +226,10 @@
     <string name="network_proxy_error">Введите корректный хост и порт от 1 до 65535.</string>
     <string name="network_save_failed">Не удалось сохранить настройки прокси.</string>
     <string name="network_diagnostics">Проверить подключение к YouTube по этому маршруту без отправки данных аккаунта.</string>
-    <string name="network_wireguard">Открыть WireGuard или системные настройки VPN</string>
-    <string name="network_wireguard_unavailable">Откройте приложение VPN и выберите профиль WireGuard.</string>
+    <string name="network_wireguard">Подключиться через файл .conf</string>
+    <string name="network_wireguard_help">Для новых подключений к YouTube и медиаресурсам WireGuard имеет приоритет над прокси. Профиль хранится в памяти только во время сеанса.</string>
+    <string name="network_wireguard_invalid">Неверный профиль. Проверьте файл .conf и DNS. Отключитесь для обычного доступа.</string>
+    <string name="network_wireguard_failed">Туннель недоступен. Доступ к YouTube заблокирован до повторного подключения или отключения.</string>
     <string name="network_webview2_title">Проверять источники звука без потерь в WebView2</string>
     <string name="network_webview2_detail">Только для Windows. Если WebView2 недоступен, откроется браузер по умолчанию.</string>
     <string name="youtube_search_failed">Ошибка поиска на YouTube. Повторите попытку.</string>

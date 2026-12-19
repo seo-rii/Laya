@@ -226,8 +226,10 @@
     <string name="network_proxy_error">Wpisz prawidłowy host i port od 1 do 65535.</string>
     <string name="network_save_failed">Nie udało się zapisać ustawień proxy.</string>
     <string name="network_diagnostics">Przetestuj połączenie z YouTube tą trasą bez wysyłania danych konta.</string>
-    <string name="network_wireguard">Otwórz WireGuard lub systemowe ustawienia VPN</string>
-    <string name="network_wireguard_unavailable">Wybierz profil WireGuard w aplikacji VPN.</string>
+    <string name="network_wireguard">Połącz za pomocą pliku .conf</string>
+    <string name="network_wireguard_help">WireGuard ma pierwszeństwo przed serwerem proxy przy nowych połączeniach z YouTube i multimediami. Profil pozostaje w pamięci tylko na czas sesji.</string>
+    <string name="network_wireguard_invalid">Nieprawidłowy profil. Sprawdź plik .conf i DNS. Rozłącz, aby przywrócić zwykły dostęp.</string>
+    <string name="network_wireguard_failed">Tunel niedostępny. YouTube jest zablokowany do czasu ponownego połączenia lub rozłączenia.</string>
     <string name="network_webview2_title">Weryfikuj źródła bezstratne w WebView2</string>
     <string name="network_webview2_detail">Tylko Windows. Jeśli WebView2 jest niedostępny, otworzy się domyślna przeglądarka.</string>
     <string name="youtube_search_failed">Wyszukiwanie w YouTube nie powiodło się. Spróbuj ponownie.</string>

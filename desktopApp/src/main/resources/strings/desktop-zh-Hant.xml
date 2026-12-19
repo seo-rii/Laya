@@ -220,8 +220,10 @@
     <string name="network_proxy_error">請輸入有效的主機和 1 到 65535 之間的連接埠。</string>
     <string name="network_save_failed">無法儲存代理伺服器設定。</string>
     <string name="network_diagnostics">測試透過此路徑連線至 YouTube，不傳送帳號資訊。</string>
-    <string name="network_wireguard">開啟 WireGuard 或系統 VPN 設定</string>
-    <string name="network_wireguard_unavailable">請在 VPN 應用程式中選取 WireGuard 設定檔。</string>
+    <string name="network_wireguard">使用 .conf 檔案連線</string>
+    <string name="network_wireguard_help">新的 YouTube 和媒體連線會優先使用 WireGuard。設定檔只在本次工作階段保留於記憶體中。</string>
+    <string name="network_wireguard_invalid">設定檔無效。請檢查 .conf 檔案和 DNS。中斷連線可恢復一般存取。</string>
+    <string name="network_wireguard_failed">通道無法使用。重新連線或中斷連線前，將封鎖 YouTube 存取。</string>
     <string name="network_webview2_title">在 WebView2 中驗證無損音源</string>
     <string name="network_webview2_detail">僅限 Windows。若 WebView2 無法使用，將開啟預設瀏覽器。</string>
     <string name="youtube_search_failed">YouTube 搜尋失敗，請重試。</string>

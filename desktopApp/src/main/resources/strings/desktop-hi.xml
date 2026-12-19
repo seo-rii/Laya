@@ -222,8 +222,10 @@
     <string name="network_proxy_error">मान्य होस्ट और 1 से 65535 के बीच का पोर्ट दर्ज करें।</string>
     <string name="network_save_failed">प्रॉक्सी सेटिंग सहेजी नहीं जा सकीं।</string>
     <string name="network_diagnostics">खाते का डेटा भेजे बिना इस रास्ते से YouTube कनेक्शन की जाँच करें।</string>
-    <string name="network_wireguard">WireGuard या सिस्टम की VPN सेटिंग खोलें</string>
-    <string name="network_wireguard_unavailable">WireGuard प्रोफ़ाइल चुनने के लिए अपना VPN ऐप खोलें।</string>
+    <string name="network_wireguard">.conf फ़ाइल से कनेक्ट करें</string>
+    <string name="network_wireguard_help">YouTube और मीडिया के नए कनेक्शन के लिए प्रॉक्सी से पहले WireGuard का उपयोग होता है। प्रोफ़ाइल केवल इस सत्र के दौरान मेमोरी में रहती है।</string>
+    <string name="network_wireguard_invalid">प्रोफ़ाइल अमान्य है। .conf फ़ाइल और DNS जाँचें। सामान्य ऐक्सेस के लिए डिसकनेक्ट करें।</string>
+    <string name="network_wireguard_failed">टनल उपलब्ध नहीं है। फिर से कनेक्ट या डिसकनेक्ट करने तक YouTube ब्लॉक रहेगा।</string>
     <string name="network_webview2_title">WebView2 में लॉसलेस स्रोतों की पुष्टि करें</string>
     <string name="network_webview2_detail">केवल Windows पर। WebView2 उपलब्ध न होने पर डिफ़ॉल्ट ब्राउज़र खुलेगा।</string>
     <string name="youtube_search_failed">YouTube पर खोज नहीं हो सकी। फिर से कोशिश करें।</string>

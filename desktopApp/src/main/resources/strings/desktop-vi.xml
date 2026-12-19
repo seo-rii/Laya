@@ -220,8 +220,10 @@
     <string name="network_proxy_error">Nhập máy chủ hợp lệ và cổng từ 1 đến 65535.</string>
     <string name="network_save_failed">Không thể lưu cài đặt proxy.</string>
     <string name="network_diagnostics">Kiểm tra đường kết nối này đến YouTube mà không gửi dữ liệu tài khoản.</string>
-    <string name="network_wireguard">Mở WireGuard hoặc cài đặt VPN của hệ thống</string>
-    <string name="network_wireguard_unavailable">Mở ứng dụng VPN để chọn cấu hình WireGuard.</string>
+    <string name="network_wireguard">Kết nối bằng tệp .conf</string>
+    <string name="network_wireguard_help">WireGuard được ưu tiên hơn proxy cho các kết nối mới đến YouTube và nội dung đa phương tiện. Hồ sơ chỉ được lưu trong bộ nhớ trong phiên này.</string>
+    <string name="network_wireguard_invalid">Hồ sơ không hợp lệ. Kiểm tra tệp .conf và DNS. Ngắt kết nối để truy cập bình thường.</string>
+    <string name="network_wireguard_failed">Đường hầm không khả dụng. YouTube bị chặn cho đến khi bạn kết nối lại hoặc ngắt kết nối.</string>
     <string name="network_webview2_title">Xác minh nguồn nhạc lossless trong WebView2</string>
     <string name="network_webview2_detail">Chỉ trên Windows. Nếu không có WebView2, trình duyệt mặc định sẽ mở.</string>
     <string name="youtube_search_failed">Tìm kiếm trên YouTube không thành công. Hãy thử lại.</string>

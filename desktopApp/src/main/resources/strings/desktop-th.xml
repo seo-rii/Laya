@@ -220,8 +220,10 @@
     <string name="network_proxy_error">ป้อนโฮสต์ที่ถูกต้องและพอร์ตตั้งแต่ 1 ถึง 65535</string>
     <string name="network_save_failed">บันทึกการตั้งค่าพร็อกซีไม่ได้</string>
     <string name="network_diagnostics">ทดสอบเส้นทางนี้ไปยัง YouTube โดยไม่ส่งข้อมูลบัญชี</string>
-    <string name="network_wireguard">เปิด WireGuard หรือการตั้งค่า VPN ของระบบ</string>
-    <string name="network_wireguard_unavailable">เปิดแอป VPN เพื่อเลือกโปรไฟล์ WireGuard</string>
+    <string name="network_wireguard">เชื่อมต่อด้วยไฟล์ .conf</string>
+    <string name="network_wireguard_help">การเชื่อมต่อใหม่กับ YouTube และสื่อจะใช้ WireGuard ก่อนพร็อกซี โปรไฟล์จะอยู่ในหน่วยความจำเฉพาะเซสชันนี้</string>
+    <string name="network_wireguard_invalid">โปรไฟล์ไม่ถูกต้อง ตรวจสอบไฟล์ .conf และ DNS ตัดการเชื่อมต่อเพื่อกลับมาใช้งานตามปกติ</string>
+    <string name="network_wireguard_failed">ใช้อุโมงค์ไม่ได้ ระบบจะบล็อก YouTube จนกว่าจะเชื่อมต่อใหม่หรือตัดการเชื่อมต่อ</string>
     <string name="network_webview2_title">ยืนยันแหล่งเสียงแบบไม่สูญเสียคุณภาพใน WebView2</string>
     <string name="network_webview2_detail">เฉพาะ Windows หากใช้งาน WebView2 ไม่ได้ ระบบจะเปิดเบราว์เซอร์เริ่มต้น</string>
     <string name="youtube_search_failed">ค้นหาใน YouTube ไม่สำเร็จ โปรดลองอีกครั้ง</string>

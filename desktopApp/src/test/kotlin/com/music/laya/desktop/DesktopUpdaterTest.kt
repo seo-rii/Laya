@@ -1,5 +1,6 @@
 package com.music.laya.desktop
 
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -12,6 +13,26 @@ class DesktopUpdaterTest {
         $hash  Laya-1.8.3-windows-x64.msi
         ${"C".repeat(64)} *Laya-1.8.3-linux-x86_64.AppImage
     """.trimIndent()
+
+    @Test
+    fun cleanupOnlyRemovesInstalledAndOlderUpdateFiles() {
+        val directory = Files.createTempDirectory("laya-updater").toFile()
+        try {
+            val obsolete = listOf(
+                "Laya-1.8.3-macos-arm64.zip",
+                "Laya-1.9.9-windows-x64.msi.part",
+                "Laya-1.10.0-linux-x86_64.AppImage",
+            )
+            val keep = listOf("Laya-1.11.0-windows-x64.msi", "install.log", "my-backup.zip")
+            (obsolete + keep).forEach { directory.resolve(it).createNewFile() }
+            val folder = directory.resolve("Laya-1.0.0-windows-x64.msi")
+            folder.mkdir()
+            DesktopUpdater.removeInstalledVersions(directory, current = "1.10.0")
+            assertEquals(keep.toSet() + folder.name, directory.list().orEmpty().toSet())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 
     @Test
     fun findsTheNamedFile() {

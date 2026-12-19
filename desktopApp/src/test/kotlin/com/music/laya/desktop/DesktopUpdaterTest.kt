@@ -1,6 +1,8 @@
 package com.music.laya.desktop
 
+import java.nio.ByteBuffer
 import java.nio.file.Files
+import java.util.concurrent.Flow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -31,6 +33,24 @@ class DesktopUpdaterTest {
             assertEquals(keep.toSet() + folder.name, directory.list().orEmpty().toSet())
         } finally {
             directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun retryReplacesAnInterruptedResponseWithoutTrailingBytes() {
+        val part = Files.createTempFile("laya-updater", ".part")
+        try {
+            Files.writeString(part, "long interrupted response")
+            val body = DesktopUpdater.installerSubscriber(part.toFile())
+            body.onSubscribe(object : Flow.Subscription {
+                override fun request(n: Long) = Unit
+                override fun cancel() = Unit
+            })
+            body.onNext(listOf(ByteBuffer.wrap("fresh".toByteArray())))
+            body.onComplete()
+            assertEquals("fresh", Files.readString(body.body.toCompletableFuture().join()))
+        } finally {
+            Files.deleteIfExists(part)
         }
     }
 

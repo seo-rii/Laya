@@ -13,6 +13,9 @@ import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
 import java.time.Duration
 import kotlin.system.exitProcess
@@ -101,6 +104,10 @@ internal object DesktopUpdater {
         }
     }
 
+    // Cleanup keeps newer staged downloads. A retry must replace even a longer partial response.
+    internal fun installerSubscriber(part: File) =
+        HttpResponse.BodySubscribers.ofFile(part.toPath(), CREATE, WRITE, TRUNCATE_EXISTING, NOFOLLOW_LINKS)
+
     /**
      * Fetches and verifies the installer for [update], or returns null when this install can't be
      * updated in place, the release has no checksum for it, or anything fails. A copy already
@@ -122,7 +129,7 @@ internal object DesktopUpdater {
             val file = File(dir, name)
             if (!file.isFile || sha256(file) != expected) {
                 val part = File(dir, "$name.part")
-                val response = http.send(request(url), HttpResponse.BodyHandlers.ofFile(part.toPath()))
+                val response = http.send(request(url)) { installerSubscriber(part) }
                 if (response.statusCode() != 200) {
                     part.delete()
                     return@runCatching null

@@ -95,6 +95,19 @@ class DiscographyTest {
     }
 
     @Test
+    fun releaseLabelsUseUnicodeWordBoundaries() {
+        for (label in listOf("シングル", "单曲", "單曲", "Синглы", "싱글")) {
+            assertEquals(ReleaseKind.SINGLE, releaseInfo("Track", "2024 · $label").kind)
+        }
+        for (label in listOf("Álbum", "앨범", "アルバム", "专辑", "Альбомы")) {
+            assertEquals(ReleaseKind.ALBUM, releaseInfo("Track", "$label • 2025").kind)
+        }
+        assertEquals(ReleaseKind.EP, releaseInfo("Track", "미니 앨범").kind)
+        assertNull(releaseInfo("Track", "싱글벙글").kind)
+        assertNull(releaseInfo("Track", "SinglesClub").kind)
+    }
+
+    @Test
     fun albumVersionsExcludeTheCurrentAlbumAndOtherRecommendations() {
         val response = Json.parseToJsonElement(
             """{"header":{"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"봄날"}]}}},

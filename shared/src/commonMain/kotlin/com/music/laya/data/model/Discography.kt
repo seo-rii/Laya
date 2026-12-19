@@ -23,9 +23,11 @@ data class ReleaseInfo(
 }
 
 private val datePattern = Regex("""(?<!\d)((?:19|20)\d{2})(?:[-./年년]\s*(1[0-2]|0?[1-9])(?:[-./月월]\s*(3[01]|[12]\d|0?[1-9]))?)?(?!\d)""")
-private val album = Regex("""\b(albums?|álbumes?|альбомы?|アルバム|정규|앨범|专辑|專輯)\b""")
-private val single = Regex("""\b(singles?|синглы?|シングル|싱글|单曲|單曲)\b""")
-private val ep = Regex("""\b(eps?|мини-альбом|미니 앨범|迷你专辑|迷你專輯)\b""")
+// JVM word boundaries default to ASCII on recent JDKs. Match whole release labels in any script.
+private fun releaseLabel(labels: String) = Regex("""(?:^|[^\p{L}\p{N}])(?:$labels)(?![\p{L}\p{N}])""")
+private val album = releaseLabel("albums?|álbum(?:es)?|альбомы?|アルバム|정규|앨범|专辑|專輯")
+private val single = releaseLabel("singles?|синглы?|シングル|싱글|单曲|單曲")
+private val ep = releaseLabel("eps?|мини-альбом|미니 앨범|迷你专辑|迷你專輯")
 private val deluxeEdition = Regex("""\bdeluxe\b|디럭스|デラックス|豪华版|豪華版""")
 private val editionSuffix = Regex(
     """\s*(?:[-–—]\s*|[(\[]\s*)(?:explicit|clean|deluxe|standard|expanded)(?:\s+(?:edition|version))?\s*[)\]]?\s*$""",

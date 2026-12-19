@@ -43,16 +43,25 @@ internal class YouTubeProxy(
         return domains.any { host == it || host.endsWith(".$it") }
     }
 
+    private fun systemRoutes(uri: URI): List<Proxy> =
+        system?.select(uri)?.takeIf { it.isNotEmpty() } ?: listOf(Proxy.NO_PROXY)
+
     override fun select(uri: URI): List<Proxy> {
         if (applies(uri)) endpoint()?.let { return listOf(Proxy(Proxy.Type.HTTP, it)) }
-        return system?.select(uri) ?: listOf(Proxy.NO_PROXY)
+        return systemRoutes(uri)
     }
 
     // A pooled HTTP/2 connection can survive a proxy change. Reject it before sending a request.
     override fun permits(uri: URI, proxy: Proxy): Boolean {
         if (!applies(uri)) return true
         return when (val current = tunnel()) {
-            TunnelState.Off -> true
+            // A pooled connection to the old helper may still exist during disconnect.
+            // Accept only the proxy or system routes that have just been restored.
+            TunnelState.Off -> if (address != null) {
+                proxy.type() == Proxy.Type.HTTP && proxy.address() == address
+            } else {
+                proxy in systemRoutes(uri)
+            }
             is TunnelState.Connected -> proxy.type() == Proxy.Type.HTTP && proxy.address() == current.address
             else -> false
         }

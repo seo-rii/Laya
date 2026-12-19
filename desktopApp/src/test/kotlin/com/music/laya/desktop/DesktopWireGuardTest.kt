@@ -2,6 +2,7 @@ package com.music.laya.desktop
 
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.ProxySelector
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
@@ -51,6 +52,25 @@ class DesktopWireGuardTest {
         }
         state = TunnelState.Off
         assertEquals(original, selector.select(video).single())
+        assertTrue(selector.permits(video, original))
+        assertFalse(selector.permits(video, active))
+        assertFalse(selector.permits(video, Proxy.NO_PROXY))
+    }
+
+    @Test
+    fun disconnectRestoresOnlyTheSystemRoutesWhenThereIsNoSavedProxy() {
+        var state: TunnelState = peer
+        val direct = YouTubeProxy(null, null) { state }
+        val saved = InetSocketAddress.createUnresolved("system.example", 3128)
+        val system = YouTubeProxy(null, ProxySelector.of(saved)) { state }
+        val previous = system.select(video).single()
+        state = TunnelState.Off
+        assertFalse(direct.permits(video, previous))
+        assertTrue(direct.permits(video, Proxy.NO_PROXY))
+        assertFalse(system.permits(video, previous))
+        assertFalse(system.permits(video, Proxy.NO_PROXY))
+        assertTrue(system.permits(video, system.select(video).single()))
+        assertTrue(system.permits(other, Proxy.NO_PROXY))
     }
 
     @Test

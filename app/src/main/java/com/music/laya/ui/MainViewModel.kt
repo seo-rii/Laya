@@ -1093,9 +1093,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         onResult: (added: Int, alreadyThere: Int, failed: Int, unmatched: Int) -> Unit = { _, _, _, _ -> },
     ) {
         if (playlists.isEmpty() || !canWrite(playlists)) return
+        val owner = listenerKey()
         viewModelScope.launch {
             val matched = if (playlists.any { !it.isOnDevice && !it.isSpotify }) accountSongOrNull(song) else null
             val outcomes = playlists.map {
+                if (owner != listenerKey()) return@launch
                 when {
                     it.isOnDevice -> addOnDevice(it, listOf(song))
                     it.isSpotify -> addSpotify(it, listOf(song))
@@ -1143,6 +1145,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         onResult: (added: Int, alreadyThere: Int, failed: Int, unmatched: Int) -> Unit = { _, _, _, _ -> },
     ) {
         if (playlists.isEmpty() || songs.isEmpty() || !canWrite(playlists)) return
+        val owner = listenerKey()
         viewModelScope.launch {
             var added = 0
             var alreadyThere = 0
@@ -1150,9 +1153,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var unmatched = 0
             val unique = songs.distinctBy { it.videoId }
             val matched = if (playlists.any { !it.isOnDevice && !it.isSpotify }) {
-                unique.mapNotNull { accountSongOrNull(it) }
+                unique.mapNotNull {
+                    if (owner != listenerKey()) return@launch
+                    accountSongOrNull(it)
+                }
             } else emptyList()
             playlists.forEach { playlist ->
+                if (owner != listenerKey()) return@launch
                 if (playlist.isOnDevice) {
                     val n = com.music.laya.data.spotify.LocalPlaylistStore.addSongs(playlist.playlistId, unique)
                     if (n == null) failed += unique.size else { added += n; alreadyThere += unique.size - n }
@@ -1172,6 +1179,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val missing = matched.distinctBy { it.videoId }.filterNot { it.videoId in known }
                 alreadyThere += matched.size - missing.size
                 missing.chunked(50).forEach { chunk ->
+                    if (owner != listenerKey()) return@launch
                     YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
                         onSuccess = { returned ->
                             libraryStale = true
@@ -1197,10 +1205,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private enum class AddOutcome { ADDED, ALREADY_THERE, FAILED, UNMATCHED }
 
     private suspend fun addOne(playlist: UserPlaylist, song: Song): AddOutcome {
+        val owner = listenerKey()
         val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
             ?.songs as? UiState.Success)?.data
         val known = openSongs
             ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+        if (owner != listenerKey()) return AddOutcome.FAILED
         if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
         return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
             onSuccess = { added ->
@@ -1223,8 +1233,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun createPlaylist(title: String, privacy: PlaylistPrivacy, song: Song? = null) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
         if (!requireSignIn()) return
+        val owner = listenerKey()
         viewModelScope.launch {
             val matched = song?.let { accountSongOrNull(it) }
+            if (owner != listenerKey()) return@launch
             if (song != null && matched == null) {
                 Toast.makeText(getApplication<Application>(), text(R.string.no_results), Toast.LENGTH_SHORT).show()
                 return@launch
@@ -1324,14 +1336,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
         // With no caller of its own to say where to go, lands on what was just made, as every platform does.
         val done = onResult ?: { browseId, made, _ -> if (browseId != null) openDetail(browseId, made, type = BrowseType.PLAYLIST) }
+        val owner = listenerKey()
         viewModelScope.launch {
             if (authStore.isSignedIn) {
                 val accountIds = if (songs.isEmpty()) videoIds else songs.map { song ->
+                    if (owner != listenerKey()) return@launch
                     accountSongOrNull(song)?.videoId ?: run {
                         Toast.makeText(getApplication<Application>(), text(R.string.no_results), Toast.LENGTH_SHORT).show()
                         return@launch
                     }
                 }.distinct()
+                if (owner != listenerKey()) return@launch
                 val initialBatch = accountIds.take(50)
                 YtMusicRepository.createPlaylist(
                     title = name,
@@ -1341,6 +1356,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     onSuccess = { playlistId ->
                         if (accountIds.size > 50) {
                             accountIds.drop(50).chunked(50).forEach { chunk ->
+                                if (owner != listenerKey()) return@launch
                                 YtMusicRepository.addToPlaylist(playlistId, chunk).onFailure {
                                     Toast.makeText(getApplication<Application>(), text(R.string.failed), Toast.LENGTH_SHORT).show()
                                 }
@@ -1370,6 +1386,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         done(created.browseId, created.title, false)
                     },
                     onFailure = {
+                        if (owner != listenerKey()) return@launch
                         val local = com.music.laya.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
                         done(local.browseId, local.title, true)
                     },

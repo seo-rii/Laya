@@ -93,6 +93,11 @@
     <string name="d_voice_search">Sesli arama</string>
     <string name="d_voice_search_language">Sesli arama dili</string>
     <string name="d_voice_search_language_auto">Otomatik</string>
+    <string name="d_display_scale">Arayüz ölçeği</string>
+    <string name="d_renderer">Görüntü işleme motoru</string>
+    <string name="d_renderer_active">Kullanımda</string>
+    <string name="d_renderer_restart">Uygulamak için Laya’yı yeniden başlatın</string>
+    <string name="d_renderer_software">Yazılım</string>
     <string name="d_voice_download">İndir (%1$s MB)</string>
     <string name="d_voice_downloading">İndiriliyor %%%1$s</string>
     <string name="d_voice_download_failed">İndirilemedi, tekrar deneyin</string>
@@ -213,9 +218,4 @@
     <string name="d_model_failed">İndirilemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="youtube_premium_audio">YouTube Premium sesi</string>
     <string name="youtube_premium_audio_subtitle">YouTube Premium hesapları için: 256 kbps ses akışı. Ücretsiz hesapta kapalı bırakın, yoksa şarkılar daha yavaş başlar.</string>
-    <string name="d_display_scale">Arayüz ölçeği</string>
-    <string name="d_renderer">Görüntü işleme motoru</string>
-    <string name="d_renderer_active">Kullanımda</string>
-    <string name="d_renderer_restart">Uygulamak için Laya’yı yeniden başlatın</string>
-    <string name="d_renderer_software">Yazılım</string>
 </resources>

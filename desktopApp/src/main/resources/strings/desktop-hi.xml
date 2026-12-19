@@ -93,6 +93,11 @@
     <string name="d_voice_search">वॉइस सर्च</string>
     <string name="d_voice_search_language">वॉइस सर्च की भाषा</string>
     <string name="d_voice_search_language_auto">अपने आप</string>
+    <string name="d_display_scale">इंटरफ़ेस का आकार</string>
+    <string name="d_renderer">रेंडरिंग इंजन</string>
+    <string name="d_renderer_active">इस्तेमाल में</string>
+    <string name="d_renderer_restart">बदलाव लागू करने के लिए Laya को फिर से शुरू करें</string>
+    <string name="d_renderer_software">सॉफ़्टवेयर</string>
     <string name="d_voice_download">डाउनलोड करें (%1$s MB)</string>
     <string name="d_voice_downloading">डाउनलोड हो रहा है %1$s%%</string>
     <string name="d_voice_download_failed">डाउनलोड नहीं हुआ, फिर कोशिश करें</string>
@@ -213,9 +218,4 @@
     <string name="d_model_failed">डाउनलोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="youtube_premium_audio">YouTube Premium ऑडियो</string>
     <string name="youtube_premium_audio_subtitle">YouTube Premium खातों के लिए: 256 kbps ऑडियो स्ट्रीम करें। मुफ़्त खाते पर इसे बंद रखें, वरना गाने धीमे शुरू होंगे।</string>
-    <string name="d_display_scale">इंटरफ़ेस का आकार</string>
-    <string name="d_renderer">रेंडरिंग इंजन</string>
-    <string name="d_renderer_active">इस्तेमाल में</string>
-    <string name="d_renderer_restart">बदलाव लागू करने के लिए Laya को फिर से शुरू करें</string>
-    <string name="d_renderer_software">सॉफ़्टवेयर</string>
 </resources>

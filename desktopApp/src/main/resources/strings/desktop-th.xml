@@ -15,6 +15,11 @@
     <string name="d_voice_search">ค้นหาด้วยเสียง</string>
     <string name="d_voice_search_language">ภาษาของการค้นหาด้วยเสียง</string>
     <string name="d_voice_search_language_auto">อัตโนมัติ</string>
+    <string name="d_display_scale">ขนาดส่วนติดต่อ</string>
+    <string name="d_renderer">ระบบเรนเดอร์</string>
+    <string name="d_renderer_active">กำลังใช้</string>
+    <string name="d_renderer_restart">เริ่ม Laya ใหม่เพื่อใช้การเปลี่ยนแปลง</string>
+    <string name="d_renderer_software">ซอฟต์แวร์</string>
     <string name="automix_art_transition">การเปลี่ยนภาพปก</string>
     <string name="automix_art_transition_subtitle">ผสมภาพปกระหว่างเพลงอย่างนุ่มนวลระหว่าง Automix</string>
     <string name="automix_mini_art_transition">การเปลี่ยนภาพปกในมินิเพลเยอร์</string>
@@ -211,9 +216,4 @@
     <string name="d_model_failed">ดาวน์โหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
     <string name="youtube_premium_audio">เสียง YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">สำหรับบัญชี YouTube Premium: สตรีมเสียง 256 kbps ปิดไว้หากใช้บัญชีฟรี ไม่เช่นนั้นเพลงจะเริ่มเล่นช้าลง</string>
-    <string name="d_display_scale">ขนาดส่วนติดต่อ</string>
-    <string name="d_renderer">ระบบเรนเดอร์</string>
-    <string name="d_renderer_active">กำลังใช้</string>
-    <string name="d_renderer_restart">เริ่ม Laya ใหม่เพื่อใช้การเปลี่ยนแปลง</string>
-    <string name="d_renderer_software">ซอฟต์แวร์</string>
 </resources>

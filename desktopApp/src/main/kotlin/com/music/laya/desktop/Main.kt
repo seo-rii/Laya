@@ -221,9 +221,9 @@ private fun desktopMain() = application {
             )
         }
         CompositionLocalProvider(
-            LocalDensity provides DesktopScale.apply(baseDensity, scale),
             LocalDesktopWindowActions provides actions,
             LocalDesktopWindowScope provides this,
+            LocalDensity provides DesktopScale.apply(baseDensity, scale),
         ) {
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 LayaDesktopApp()

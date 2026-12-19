@@ -93,6 +93,11 @@
     <string name="d_voice_search">חיפוש קולי</string>
     <string name="d_voice_search_language">שפת החיפוש הקולי</string>
     <string name="d_voice_search_language_auto">אוטומטי</string>
+    <string name="d_display_scale">קנה מידה של הממשק</string>
+    <string name="d_renderer">מנוע עיבוד גרפי</string>
+    <string name="d_renderer_active">בשימוש</string>
+    <string name="d_renderer_restart">יש להפעיל מחדש את Laya כדי להחיל את השינוי</string>
+    <string name="d_renderer_software">תוכנה</string>
     <string name="d_voice_download">הורדה (%1$s MB)</string>
     <string name="d_voice_downloading">מוריד %1$s%%</string>
     <string name="d_voice_download_failed">ההורדה נכשלה, נסו שוב</string>
@@ -215,9 +220,4 @@
     <string name="d_model_failed">ההורדה נכשלה. בדקו את החיבור ונסו שוב.</string>
     <string name="youtube_premium_audio">אודיו של YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">לחשבונות YouTube Premium: הזרמת אודיו ב-256 kbps. השאירו כבוי בחשבון חינמי, אחרת השירים יתחילו לאט יותר.</string>
-    <string name="d_display_scale">קנה מידה של הממשק</string>
-    <string name="d_renderer">מנוע עיבוד גרפי</string>
-    <string name="d_renderer_active">בשימוש</string>
-    <string name="d_renderer_restart">יש להפעיל מחדש את Laya כדי להחיל את השינוי</string>
-    <string name="d_renderer_software">תוכנה</string>
 </resources>

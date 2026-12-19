@@ -93,6 +93,11 @@
     <string name="d_voice_search">Pesquisa por voz</string>
     <string name="d_voice_search_language">Idioma da pesquisa por voz</string>
     <string name="d_voice_search_language_auto">Automático</string>
+    <string name="d_display_scale">Escala da interface</string>
+    <string name="d_renderer">Motor de renderização</string>
+    <string name="d_renderer_active">Em uso</string>
+    <string name="d_renderer_restart">Reinicie o Laya para aplicar a alteração</string>
+    <string name="d_renderer_software">Software</string>
     <string name="d_voice_download">Baixar (%1$s MB)</string>
     <string name="d_voice_downloading">Baixando %1$s%%</string>
     <string name="d_voice_download_failed">Falha no download, tente novamente</string>
@@ -213,9 +218,4 @@
     <string name="d_model_failed">Falha no download. Verifique sua conexão e tente novamente.</string>
     <string name="youtube_premium_audio">Áudio do YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Para contas YouTube Premium: transmite áudio a 256 kbps. Deixe desativado em uma conta gratuita, ou as músicas vão demorar mais para começar.</string>
-    <string name="d_display_scale">Escala da interface</string>
-    <string name="d_renderer">Motor de renderização</string>
-    <string name="d_renderer_active">Em uso</string>
-    <string name="d_renderer_restart">Reinicie o Laya para aplicar a alteração</string>
-    <string name="d_renderer_software">Software</string>
 </resources>

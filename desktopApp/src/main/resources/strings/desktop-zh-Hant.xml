@@ -93,6 +93,11 @@
     <string name="d_voice_search">語音搜尋</string>
     <string name="d_voice_search_language">語音搜尋語言</string>
     <string name="d_voice_search_language_auto">自動</string>
+    <string name="d_display_scale">介面縮放</string>
+    <string name="d_renderer">算繪後端</string>
+    <string name="d_renderer_active">使用中</string>
+    <string name="d_renderer_restart">重新啟動 Laya 後生效</string>
+    <string name="d_renderer_software">軟體算繪</string>
     <string name="d_voice_download">下載（%1$s MB）</string>
     <string name="d_voice_downloading">正在下載 %1$s%%</string>
     <string name="d_voice_download_failed">下載失敗，請再試一次</string>
@@ -211,9 +216,4 @@
     <string name="d_model_failed">下載失敗。請檢查網路連線後重試。</string>
     <string name="youtube_premium_audio">YouTube Premium 音訊</string>
     <string name="youtube_premium_audio_subtitle">適用於 YouTube Premium 帳戶：串流 256 kbps 音訊。免費帳戶請保持關閉，否則歌曲開始播放會變慢。</string>
-    <string name="d_display_scale">介面縮放</string>
-    <string name="d_renderer">算繪後端</string>
-    <string name="d_renderer_active">使用中</string>
-    <string name="d_renderer_restart">重新啟動 Laya 後生效</string>
-    <string name="d_renderer_software">軟體算繪</string>
 </resources>

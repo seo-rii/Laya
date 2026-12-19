@@ -3437,6 +3437,8 @@ class PlaybackService : MediaLibraryService() {
         exoPlayer.addMediaItems(restored)
     }
 
+    private val favoriteAccount by lazy { com.music.laya.auth.AuthStore(applicationContext) }
+
     private fun toggleFavoriteFromNotification(videoId: String) {
         favoriteActionJob?.cancel()
         val previous = LikeState.overrides.value[videoId] ?: LikeStatus.INDIFFERENT
@@ -3458,10 +3460,16 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         if (!SignedIn.state(this).value) return
+        val store = favoriteAccount
+        val account = store.activeAccountId
+        val profile = store.activeProfileId
+        fun stillCurrent() = SignedIn.state(this).value && account == store.activeAccountId &&
+            profile == store.activeProfileId && LikeState.overrides.value[videoId] == target
         favoriteActionJob = scope.launch {
             YtMusicRepository.rate(videoId, target)
-                .onSuccess { com.music.laya.download.LikedDownloads.likesChanged() }
+                .onSuccess { if (stillCurrent()) com.music.laya.download.LikedDownloads.likesChanged() }
                 .onFailure {
+                    if (!stillCurrent()) return@onFailure
                     LikeState.set(videoId, previous)
                     refreshCustomLayouts()
                     TrackLog.w("Laya", "notification favorite failed: ${it.message}", about = videoId)

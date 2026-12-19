@@ -798,6 +798,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (unliked) forgetFromLibrary(videoId)
                 },
                 onFailure = {
+                    if (owner != listenerKey() || LikeState.overrides.value[videoId] != status) return@fold
                     LikeState.set(videoId, previous)
                 },
             )

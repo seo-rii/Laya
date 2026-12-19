@@ -819,7 +819,7 @@ object TrackMatcher {
     }
 
     /** Visual intros/outros can make the video substantially longer than its audio master. */
-    private const val VIDEO_DURATION_LIMIT_SEC = 90
+    internal const val VIDEO_DURATION_LIMIT_SEC = 90
 
     private const val BRACKET_PASSES = 3
     private const val DASH_PASSES = 3
@@ -893,8 +893,9 @@ object TrackMatcher {
         // `カラオケ` row carries no version marker and scores as the original.
         "カバー", "カラオケ", "リミックス", "ライブ", "アコースティック",
         "インスト", "バージョン", "歌ってみた", "踊ってみた", "弾いてみた",
-        "翻唱", "现场", "混音",
-        "커버", "라이브", "리믹스",
+        "翻唱", "现场", "現場", "混音", "不插电", "不插電",
+        "커버", "라이브", "리믹스", "어쿠스틱",
+        "кавер", "ремикс", "акустика", "лайв",
     )
 
     /**

@@ -309,6 +309,9 @@ import com.music.laya.data.model.BrowseType
 import com.music.laya.data.model.CARD_ART_PX
 import com.music.laya.data.model.HEADER_ART_PX
 import com.music.laya.data.model.HomeShelf
+import com.music.laya.data.model.Discography
+import com.music.laya.data.model.ReleaseKind
+import com.music.laya.data.model.releaseSubtitle
 import com.music.laya.data.model.LibraryPage
 import com.music.laya.data.model.LikeStatus
 import com.music.laya.data.model.MoodGenre
@@ -5047,6 +5050,7 @@ fun LayaDesktopApp() {
                         }
                         openedCollection != null -> DesktopCollectionPage(
                             collection = openedCollection!!,
+                            onOpenVersion = ::openShelfItem,
                             loadingMore = collectionLoadingMore,
                             onLoadMore = ::loadMoreCollectionSongs,
                             onRename = { overlays.rename = true }.takeIf {
@@ -6498,6 +6502,8 @@ private fun DesktopArtistPage(
             }
             is UiState.Success -> {
                 val artist = state.data
+                val catalogue = remember(artist.sections) { Discography(artist.sections) }
+                var releaseKind by remember(artist.sections) { mutableStateOf<ReleaseKind?>(null) }
                 val name = artist.name?.takeIf(String::isNotBlank) ?: fallbackName
                 val palette = rememberDesktopArtworkPalette(artist.thumbnailUrl)
                 // The name is billed in the artist's own hand when a signature API is set up.
@@ -6608,8 +6614,42 @@ private fun DesktopArtistPage(
                                 }
                             }
                         }
-                        artist.sections.forEach { shelf ->
-                            item(key = "artist-shelf-${shelf.title}") {
+                        if (catalogue.all.isNotEmpty()) {
+                            item(key = "artist-discography") {
+                                Column(Modifier.padding(top = 18.dp)) {
+                                    val heading = DesktopStrings["discography", "Discography"]
+                                    SectionTitle(heading)
+                                    if (catalogue.kinds.isNotEmpty()) {
+                                        DesktopScrollableRow(spacing = 8.dp) {
+                                            items(listOf<ReleaseKind?>(null) + catalogue.kinds) { kind ->
+                                                val label = when (kind) {
+                                                    null -> DesktopStrings["home_chip_all", "All"]
+                                                    ReleaseKind.ALBUM -> DesktopStrings["albums", "Albums"]
+                                                    ReleaseKind.SINGLE -> DesktopStrings["singles", "Singles"]
+                                                    ReleaseKind.EP -> DesktopStrings["eps", "EPs"]
+                                                }
+                                                FilterChip(
+                                                    colors = desktopChipColors(),
+                                                    selected = releaseKind == kind,
+                                                    onClick = { releaseKind = kind },
+                                                    label = { Text(label) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    androidx.compose.runtime.key(releaseKind) {
+                                        val releases = remember(catalogue, releaseKind) { catalogue.items(releaseKind) }
+                                        DesktopScrollableRow {
+                                            items(releases, key = { it.browseId ?: it.title }) { release ->
+                                                DesktopShelfCard(release) { onShelfItemClick(it, heading) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        catalogue.otherSections.forEachIndexed { index, shelf ->
+                            item(key = "artist-shelf-$index") {
                                 Box(Modifier.padding(top = 18.dp)) {
                                     DesktopShelf(shelf, onItemClick = onShelfItemClick)
                                 }
@@ -8509,6 +8549,7 @@ private fun DesktopSourceEditorDialog(
 @Composable
 private fun DesktopCollectionPage(
     collection: DesktopCollection,
+    onOpenVersion: (ShelfItem, String?) -> Unit,
     loadingMore: Boolean,
     onLoadMore: () -> Unit,
     /** The three edits only a playlist's owner is offered. */
@@ -8794,6 +8835,13 @@ private fun DesktopCollectionPage(
                     number = order[index] + 1,
                     onRemove = onRemoveFromPlaylist?.takeIf { song.setVideoId != null },
                 )
+            }
+            collection.otherVersions?.let { versions ->
+                item(key = "other-versions") {
+                    Box(Modifier.padding(top = 18.dp)) {
+                        DesktopShelf(versions, onItemClick = onOpenVersion)
+                    }
+                }
             }
             if (collection.continuation != null) {
                 // Reaching this row is what asks for the next page, the way the home feed pages.
@@ -9305,7 +9353,7 @@ private fun DesktopShelfCard(item: ShelfItem, onClick: (ShelfItem) -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Text(item.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(item.subtitle, color = DesktopSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(item.releaseSubtitle, color = DesktopSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

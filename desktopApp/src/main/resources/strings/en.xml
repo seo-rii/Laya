@@ -76,6 +76,9 @@
     </plurals>
     <string name="songs">Songs</string>
     <string name="artists">Artists</string>
+    <string name="discography">Discography</string>
+    <string name="singles">Singles</string>
+    <string name="eps">EPs</string>
     <string name="albums">Albums</string>
     <string name="no_album_metadata">None of these tracks say what album they are from.</string>
     <string name="search_empty">Search millions of songs on YouTube Music.</string>

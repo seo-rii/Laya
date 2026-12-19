@@ -76,6 +76,9 @@
     </plurals>
     <string name="songs">곡</string>
     <string name="artists">아티스트</string>
+    <string name="discography">디스코그래피</string>
+    <string name="singles">싱글</string>
+    <string name="eps">EP</string>
     <string name="albums">앨범</string>
     <string name="no_album_metadata">이 트랙에는 앨범 정보가 없습니다.</string>
     <string name="search_empty">YouTube Music에서 수백만 곡을 검색하세요.</string>

@@ -217,4 +217,18 @@
     <string name="d_model_failed">Не удалось загрузить. Проверьте подключение и повторите попытку.</string>
     <string name="youtube_premium_audio">Аудио YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Для аккаунтов YouTube Premium: потоковое аудио 256 кбит/с. На бесплатном аккаунте оставьте выключенным, иначе треки будут запускаться медленнее.</string>
+    <string name="network_options">Сеть</string>
+    <string name="network_general_title">Искать на обычном YouTube</string>
+    <string name="network_general_detail">Фильтры «Все» и «Видео» ищут ролики на YouTube. Остальные фильтры используют музыкальный каталог.</string>
+    <string name="network_connection">Прокси, WireGuard и проверка подключения</string>
+    <string name="network_restart">Перезапустите Laya, чтобы применить настройки прокси.</string>
+    <string name="network_proxy_help">HTTP-прокси для HTTPS-запросов к YouTube. Введите хост:порт без имени пользователя и пароля. Оставьте поле пустым для системных настроек.</string>
+    <string name="network_proxy_error">Введите корректный хост и порт от 1 до 65535.</string>
+    <string name="network_save_failed">Не удалось сохранить настройки прокси.</string>
+    <string name="network_diagnostics">Проверить подключение к YouTube по этому маршруту без отправки данных аккаунта.</string>
+    <string name="network_wireguard">Открыть WireGuard или системные настройки VPN</string>
+    <string name="network_wireguard_unavailable">Откройте приложение VPN и выберите профиль WireGuard.</string>
+    <string name="network_webview2_title">Проверять источники звука без потерь в WebView2</string>
+    <string name="network_webview2_detail">Только для Windows. Если WebView2 недоступен, откроется браузер по умолчанию.</string>
+    <string name="youtube_search_failed">Ошибка поиска на YouTube. Повторите попытку.</string>
 </resources>

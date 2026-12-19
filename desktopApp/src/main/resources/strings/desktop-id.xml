@@ -211,4 +211,18 @@
     <string name="d_model_failed">Gagal mengunduh. Periksa koneksi Anda dan coba lagi.</string>
     <string name="youtube_premium_audio">Audio YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Untuk akun YouTube Premium: streaming audio 256 kbps. Biarkan mati untuk akun gratis, atau lagu akan mulai lebih lambat.</string>
+    <string name="network_options">Jaringan</string>
+    <string name="network_general_title">Telusuri YouTube biasa</string>
+    <string name="network_general_detail">Semua dan Video mencari video di YouTube. Filter lainnya tetap memakai katalog musik.</string>
+    <string name="network_connection">Proksi, WireGuard, dan uji koneksi</string>
+    <string name="network_restart">Mulai ulang Laya untuk menerapkan perubahan proksi.</string>
+    <string name="network_proxy_help">Proksi HTTP untuk permintaan HTTPS ke YouTube. Masukkan host:port tanpa nama pengguna atau kata sandi. Kosongkan untuk memakai setelan sistem.</string>
+    <string name="network_proxy_error">Masukkan host yang valid dan port dari 1 hingga 65535.</string>
+    <string name="network_save_failed">Setelan proksi tidak dapat disimpan.</string>
+    <string name="network_diagnostics">Uji koneksi ke YouTube melalui rute ini tanpa mengirim data akun.</string>
+    <string name="network_wireguard">Buka WireGuard atau setelan VPN sistem</string>
+    <string name="network_wireguard_unavailable">Buka aplikasi VPN untuk memilih profil WireGuard.</string>
+    <string name="network_webview2_title">Verifikasi sumber lossless di WebView2</string>
+    <string name="network_webview2_detail">Khusus Windows. Jika WebView2 tidak tersedia, browser default akan terbuka.</string>
+    <string name="youtube_search_failed">Penelusuran YouTube gagal. Coba lagi.</string>
 </resources>

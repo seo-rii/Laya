@@ -215,4 +215,18 @@
     <string name="d_model_failed">ההורדה נכשלה. בדקו את החיבור ונסו שוב.</string>
     <string name="youtube_premium_audio">אודיו של YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">לחשבונות YouTube Premium: הזרמת אודיו ב-256 kbps. השאירו כבוי בחשבון חינמי, אחרת השירים יתחילו לאט יותר.</string>
+    <string name="network_options">רשת</string>
+    <string name="network_general_title">חיפוש ב־YouTube הרגיל</string>
+    <string name="network_general_detail">המסננים ״הכול״ ו״סרטונים״ מחפשים סרטונים ב־YouTube. שאר המסננים ממשיכים להשתמש בקטלוג המוזיקה.</string>
+    <string name="network_connection">פרוקסי, WireGuard ובדיקות חיבור</string>
+    <string name="network_restart">כדי להחיל את השינויים בפרוקסי יש להפעיל מחדש את Laya.</string>
+    <string name="network_proxy_help">פרוקסי HTTP לבקשות HTTPS אל YouTube. יש להזין host:port ללא שם משתמש או סיסמה. שדה ריק יחיל את הגדרות המערכת.</string>
+    <string name="network_proxy_error">יש להזין שרת תקין ויציאה בין 1 ל־65535.</string>
+    <string name="network_save_failed">לא ניתן לשמור את הגדרות הפרוקסי.</string>
+    <string name="network_diagnostics">בדיקת החיבור ל־YouTube דרך נתיב זה ללא שליחת פרטי החשבון.</string>
+    <string name="network_wireguard">פתיחת WireGuard או הגדרות ה־VPN של המערכת</string>
+    <string name="network_wireguard_unavailable">לבחירת פרופיל WireGuard יש לפתוח את יישום ה־VPN.</string>
+    <string name="network_webview2_title">אימות מקורות שמע ללא אובדן איכות ב־WebView2</string>
+    <string name="network_webview2_detail">ב־Windows בלבד. אם WebView2 לא זמין, ייפתח דפדפן ברירת המחדל.</string>
+    <string name="youtube_search_failed">החיפוש ב־YouTube נכשל. יש לנסות שוב.</string>
 </resources>

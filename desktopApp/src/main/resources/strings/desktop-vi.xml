@@ -211,4 +211,18 @@
     <string name="d_model_failed">Tải xuống không thành công. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="youtube_premium_audio">Âm thanh YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Dành cho tài khoản YouTube Premium: phát âm thanh 256 kbps. Hãy tắt nếu dùng tài khoản miễn phí, nếu không bài hát sẽ bắt đầu chậm hơn.</string>
+    <string name="network_options">Mạng</string>
+    <string name="network_general_title">Tìm kiếm trên YouTube thông thường</string>
+    <string name="network_general_detail">Mục Tất cả và Video tìm video trên YouTube. Các bộ lọc khác vẫn dùng danh mục nhạc.</string>
+    <string name="network_connection">Proxy, WireGuard và kiểm tra kết nối</string>
+    <string name="network_restart">Khởi động lại Laya để áp dụng thay đổi proxy.</string>
+    <string name="network_proxy_help">Proxy HTTP cho yêu cầu HTTPS đến YouTube. Nhập máy chủ:cổng, không kèm tên người dùng hoặc mật khẩu. Để trống để dùng cài đặt hệ thống.</string>
+    <string name="network_proxy_error">Nhập máy chủ hợp lệ và cổng từ 1 đến 65535.</string>
+    <string name="network_save_failed">Không thể lưu cài đặt proxy.</string>
+    <string name="network_diagnostics">Kiểm tra đường kết nối này đến YouTube mà không gửi dữ liệu tài khoản.</string>
+    <string name="network_wireguard">Mở WireGuard hoặc cài đặt VPN của hệ thống</string>
+    <string name="network_wireguard_unavailable">Mở ứng dụng VPN để chọn cấu hình WireGuard.</string>
+    <string name="network_webview2_title">Xác minh nguồn nhạc lossless trong WebView2</string>
+    <string name="network_webview2_detail">Chỉ trên Windows. Nếu không có WebView2, trình duyệt mặc định sẽ mở.</string>
+    <string name="youtube_search_failed">Tìm kiếm trên YouTube không thành công. Hãy thử lại.</string>
 </resources>

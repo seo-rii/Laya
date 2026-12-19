@@ -213,4 +213,18 @@
     <string name="d_model_failed">Échec du téléchargement. Vérifiez votre connexion et réessayez.</string>
     <string name="youtube_premium_audio">Audio YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Pour les comptes YouTube Premium : diffuse l\'audio en 256 kbit/s. Laissez désactivé avec un compte gratuit, sinon les titres démarrent plus lentement.</string>
+    <string name="network_options">Réseau</string>
+    <string name="network_general_title">Rechercher sur YouTube</string>
+    <string name="network_general_detail">Les filtres « Tous » et « Vidéos » recherchent des vidéos sur YouTube. Les autres utilisent le catalogue musical.</string>
+    <string name="network_connection">Proxy, WireGuard et tests de connexion</string>
+    <string name="network_restart">Redémarrez Laya pour appliquer les changements de proxy.</string>
+    <string name="network_proxy_help">Proxy HTTP pour les requêtes HTTPS vers YouTube. Saisissez hôte:port sans identifiant ni mot de passe. Laissez vide pour utiliser les paramètres système.</string>
+    <string name="network_proxy_error">Saisissez un hôte valide et un port de 1 à 65535.</string>
+    <string name="network_save_failed">Impossible d’enregistrer les paramètres du proxy.</string>
+    <string name="network_diagnostics">Tester cette connexion à YouTube sans envoyer de données de compte.</string>
+    <string name="network_wireguard">Ouvrir WireGuard ou les paramètres VPN du système</string>
+    <string name="network_wireguard_unavailable">Ouvrez votre application VPN pour choisir un profil WireGuard.</string>
+    <string name="network_webview2_title">Vérifier les sources sans perte dans WebView2</string>
+    <string name="network_webview2_detail">Windows uniquement. Si WebView2 est indisponible, le navigateur par défaut s’ouvre.</string>
+    <string name="youtube_search_failed">La recherche YouTube a échoué. Réessayez.</string>
 </resources>

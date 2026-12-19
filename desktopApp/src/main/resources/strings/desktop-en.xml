@@ -213,4 +213,18 @@
     <string name="d_model_downloading">Downloading… %1$d%%</string>
     <string name="d_model_ready">Downloaded · %1$d MB on this device</string>
     <string name="d_model_failed">Download failed. Check your connection and try again.</string>
+    <string name="network_options">Network</string>
+    <string name="network_general_title">Search regular YouTube</string>
+    <string name="network_general_detail">All and Videos search YouTube for videos. Other filters keep using the music catalogue.</string>
+    <string name="network_connection">Proxy, WireGuard and connection tests</string>
+    <string name="network_restart">Restart Laya to apply proxy changes.</string>
+    <string name="network_proxy_help">HTTP proxy for YouTube HTTPS requests. Enter host:port without a username or password. Leave blank to use system settings.</string>
+    <string name="network_proxy_error">Enter a valid host and port from 1 to 65535.</string>
+    <string name="network_save_failed">Could not save the proxy settings.</string>
+    <string name="network_diagnostics">Test this route to YouTube without sending account data.</string>
+    <string name="network_wireguard">Open WireGuard or system VPN settings</string>
+    <string name="network_wireguard_unavailable">Open your VPN client to select a WireGuard profile.</string>
+    <string name="network_webview2_title">Verify lossless sources in WebView2</string>
+    <string name="network_webview2_detail">Windows only. Use the default browser if WebView2 is unavailable.</string>
+    <string name="youtube_search_failed">YouTube search failed. Try again.</string>
 </resources>

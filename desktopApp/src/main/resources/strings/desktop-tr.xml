@@ -213,4 +213,18 @@
     <string name="d_model_failed">İndirilemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="youtube_premium_audio">YouTube Premium sesi</string>
     <string name="youtube_premium_audio_subtitle">YouTube Premium hesapları için: 256 kbps ses akışı. Ücretsiz hesapta kapalı bırakın, yoksa şarkılar daha yavaş başlar.</string>
+    <string name="network_options">Ağ</string>
+    <string name="network_general_title">Standart YouTube araması</string>
+    <string name="network_general_detail">Tümü ve Videolar, YouTube videolarını arar. Diğer filtreler müzik kataloğunu kullanmaya devam eder.</string>
+    <string name="network_connection">Proxy, WireGuard ve bağlantı testleri</string>
+    <string name="network_restart">Proxy değişikliklerini uygulamak için Laya’yı yeniden başlatın.</string>
+    <string name="network_proxy_help">YouTube HTTPS istekleri için HTTP proxy. Kullanıcı adı ve parola olmadan sunucu:port girin. Sistem ayarları için boş bırakın.</string>
+    <string name="network_proxy_error">Geçerli bir sunucu ve 1 ile 65535 arasında bir port girin.</string>
+    <string name="network_save_failed">Proxy ayarları kaydedilemedi.</string>
+    <string name="network_diagnostics">Hesap verilerini göndermeden bu yolla YouTube bağlantısını test edin.</string>
+    <string name="network_wireguard">WireGuard’ı veya sistem VPN ayarlarını aç</string>
+    <string name="network_wireguard_unavailable">WireGuard profili seçmek için VPN uygulamanızı açın.</string>
+    <string name="network_webview2_title">Kayıpsız kaynakları WebView2 ile doğrula</string>
+    <string name="network_webview2_detail">Yalnızca Windows. WebView2 yoksa varsayılan tarayıcı açılır.</string>
+    <string name="youtube_search_failed">YouTube araması başarısız oldu. Tekrar deneyin.</string>
 </resources>

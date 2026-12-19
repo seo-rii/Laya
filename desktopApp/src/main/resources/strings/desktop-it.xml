@@ -213,4 +213,18 @@
     <string name="d_model_failed">Download non riuscito. Controlla la connessione e riprova.</string>
     <string name="youtube_premium_audio">Audio YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Per gli account YouTube Premium: riproduci l\'audio a 256 kbps. Lascialo disattivato con un account gratuito, altrimenti i brani partono più lentamente.</string>
+    <string name="network_options">Rete</string>
+    <string name="network_general_title">Cerca su YouTube</string>
+    <string name="network_general_detail">«Tutto» e «Video» cercano video su YouTube. Gli altri filtri continuano a usare il catalogo musicale.</string>
+    <string name="network_connection">Proxy, WireGuard e test di connessione</string>
+    <string name="network_restart">Riavvia Laya per applicare le modifiche al proxy.</string>
+    <string name="network_proxy_help">Proxy HTTP per le richieste HTTPS a YouTube. Inserisci host:porta senza nome utente o password. Lascia vuoto per usare le impostazioni di sistema.</string>
+    <string name="network_proxy_error">Inserisci un host valido e una porta da 1 a 65535.</string>
+    <string name="network_save_failed">Impossibile salvare le impostazioni del proxy.</string>
+    <string name="network_diagnostics">Prova questa connessione a YouTube senza inviare dati dell’account.</string>
+    <string name="network_wireguard">Apri WireGuard o le impostazioni VPN di sistema</string>
+    <string name="network_wireguard_unavailable">Apri il client VPN per scegliere un profilo WireGuard.</string>
+    <string name="network_webview2_title">Verifica le sorgenti senza perdita in WebView2</string>
+    <string name="network_webview2_detail">Solo Windows. Se WebView2 non è disponibile, si apre il browser predefinito.</string>
+    <string name="youtube_search_failed">Ricerca su YouTube non riuscita. Riprova.</string>
 </resources>

@@ -213,4 +213,18 @@
     <string name="d_model_failed">ডাউনলোড ব্যর্থ হয়েছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।</string>
     <string name="youtube_premium_audio">YouTube Premium অডিও</string>
     <string name="youtube_premium_audio_subtitle">YouTube Premium অ্যাকাউন্টের জন্য: 256 kbps অডিও স্ট্রিম করুন। ফ্রি অ্যাকাউন্টে এটি বন্ধ রাখুন, নইলে গান শুরু হতে দেরি হবে।</string>
+    <string name="network_options">নেটওয়ার্ক</string>
+    <string name="network_general_title">সাধারণ YouTube-এ খুঁজুন</string>
+    <string name="network_general_detail">সব ও ভিডিও ফিল্টার YouTube-এ ভিডিও খোঁজে। অন্য ফিল্টারগুলি আগের মতোই সঙ্গীত ক্যাটালগ ব্যবহার করে।</string>
+    <string name="network_connection">প্রক্সি, WireGuard ও সংযোগ পরীক্ষা</string>
+    <string name="network_restart">প্রক্সির পরিবর্তন প্রয়োগ করতে Laya আবার চালু করুন।</string>
+    <string name="network_proxy_help">YouTube-এর HTTPS অনুরোধের জন্য HTTP প্রক্সি। ব্যবহারকারীর নাম ও পাসওয়ার্ড ছাড়া হোস্ট:পোর্ট লিখুন। সিস্টেম সেটিংস ব্যবহার করতে ফাঁকা রাখুন।</string>
+    <string name="network_proxy_error">সঠিক হোস্ট ও ১ থেকে ৬৫৫৩৫-এর মধ্যে একটি পোর্ট লিখুন।</string>
+    <string name="network_save_failed">প্রক্সি সেটিংস সংরক্ষণ করা যায়নি।</string>
+    <string name="network_diagnostics">অ্যাকাউন্টের তথ্য না পাঠিয়ে এই পথে YouTube সংযোগ পরীক্ষা করুন।</string>
+    <string name="network_wireguard">WireGuard বা সিস্টেমের VPN সেটিংস খুলুন</string>
+    <string name="network_wireguard_unavailable">WireGuard প্রোফাইল বেছে নিতে আপনার VPN অ্যাপ খুলুন।</string>
+    <string name="network_webview2_title">WebView2-তে লসলেস উৎস যাচাই করুন</string>
+    <string name="network_webview2_detail">শুধু Windows-এর জন্য। WebView2 না থাকলে ডিফল্ট ব্রাউজার খুলবে।</string>
+    <string name="youtube_search_failed">YouTube-এ অনুসন্ধান করা যায়নি। আবার চেষ্টা করুন।</string>
 </resources>

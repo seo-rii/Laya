@@ -211,4 +211,18 @@
     <string name="d_model_failed">ดาวน์โหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
     <string name="youtube_premium_audio">เสียง YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">สำหรับบัญชี YouTube Premium: สตรีมเสียง 256 kbps ปิดไว้หากใช้บัญชีฟรี ไม่เช่นนั้นเพลงจะเริ่มเล่นช้าลง</string>
+    <string name="network_options">เครือข่าย</string>
+    <string name="network_general_title">ค้นหาใน YouTube ปกติ</string>
+    <string name="network_general_detail">แท็บทั้งหมดและวิดีโอจะค้นหาวิดีโอใน YouTube ส่วนตัวกรองอื่นยังใช้แคตตาล็อกเพลง</string>
+    <string name="network_connection">พร็อกซี, WireGuard และการทดสอบการเชื่อมต่อ</string>
+    <string name="network_restart">เริ่ม Laya ใหม่เพื่อใช้การเปลี่ยนแปลงพร็อกซี</string>
+    <string name="network_proxy_help">พร็อกซี HTTP สำหรับคำขอ HTTPS ไปยัง YouTube ป้อนโฮสต์:พอร์ตโดยไม่ใส่ชื่อผู้ใช้หรือรหัสผ่าน เว้นว่างเพื่อใช้การตั้งค่าระบบ</string>
+    <string name="network_proxy_error">ป้อนโฮสต์ที่ถูกต้องและพอร์ตตั้งแต่ 1 ถึง 65535</string>
+    <string name="network_save_failed">บันทึกการตั้งค่าพร็อกซีไม่ได้</string>
+    <string name="network_diagnostics">ทดสอบเส้นทางนี้ไปยัง YouTube โดยไม่ส่งข้อมูลบัญชี</string>
+    <string name="network_wireguard">เปิด WireGuard หรือการตั้งค่า VPN ของระบบ</string>
+    <string name="network_wireguard_unavailable">เปิดแอป VPN เพื่อเลือกโปรไฟล์ WireGuard</string>
+    <string name="network_webview2_title">ยืนยันแหล่งเสียงแบบไม่สูญเสียคุณภาพใน WebView2</string>
+    <string name="network_webview2_detail">เฉพาะ Windows หากใช้งาน WebView2 ไม่ได้ ระบบจะเปิดเบราว์เซอร์เริ่มต้น</string>
+    <string name="youtube_search_failed">ค้นหาใน YouTube ไม่สำเร็จ โปรดลองอีกครั้ง</string>
 </resources>

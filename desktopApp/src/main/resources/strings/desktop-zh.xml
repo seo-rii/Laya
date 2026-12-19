@@ -211,4 +211,18 @@
     <string name="d_model_failed">下载失败。请检查网络连接后重试。</string>
     <string name="youtube_premium_audio">YouTube Premium 音频</string>
     <string name="youtube_premium_audio_subtitle">适用于 YouTube Premium 账号：串流 256 kbps 音频。免费账号请保持关闭，否则歌曲开始播放会变慢。</string>
+    <string name="network_options">网络</string>
+    <string name="network_general_title">搜索普通 YouTube 视频</string>
+    <string name="network_general_detail">“全部”和“视频”会搜索 YouTube 视频，其他筛选条件仍使用音乐目录。</string>
+    <string name="network_connection">代理、WireGuard 和连接测试</string>
+    <string name="network_restart">重启 Laya 以应用代理更改。</string>
+    <string name="network_proxy_help">用于 YouTube HTTPS 请求的 HTTP 代理。输入主机:端口，不要包含用户名或密码。留空则使用系统设置。</string>
+    <string name="network_proxy_error">请输入有效的主机和 1 到 65535 之间的端口。</string>
+    <string name="network_save_failed">无法保存代理设置。</string>
+    <string name="network_diagnostics">不发送账号信息，测试通过此路径连接 YouTube。</string>
+    <string name="network_wireguard">打开 WireGuard 或系统 VPN 设置</string>
+    <string name="network_wireguard_unavailable">请在 VPN 客户端选择 WireGuard 配置。</string>
+    <string name="network_webview2_title">在 WebView2 中验证无损音源</string>
+    <string name="network_webview2_detail">仅限 Windows。若 WebView2 不可用，将打开默认浏览器。</string>
+    <string name="youtube_search_failed">YouTube 搜索失败，请重试。</string>
 </resources>

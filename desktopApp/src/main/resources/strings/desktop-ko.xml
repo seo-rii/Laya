@@ -215,4 +215,18 @@
     <string name="d_model_failed">다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요.</string>
     <string name="youtube_premium_audio">YouTube Premium 오디오</string>
     <string name="youtube_premium_audio_subtitle">YouTube Premium 계정용: 256kbps 오디오를 스트리밍합니다. 무료 계정에서는 꺼 두세요. 켜 두면 곡 시작이 느려집니다.</string>
+    <string name="network_options">네트워크</string>
+    <string name="network_general_title">일반 YouTube 검색</string>
+    <string name="network_general_detail">전체 및 동영상 탭에서 일반 YouTube 동영상을 검색합니다. 다른 필터에서는 기존 음악 목록을 검색합니다.</string>
+    <string name="network_connection">프록시, WireGuard 및 연결 테스트</string>
+    <string name="network_restart">프록시 변경 사항을 적용하려면 Laya를 다시 시작하세요.</string>
+    <string name="network_proxy_help">YouTube HTTPS 요청에 사용할 HTTP 프록시입니다. 사용자 이름과 비밀번호 없이 호스트:포트 형식으로 입력하세요. 비워 두면 시스템 설정을 사용합니다.</string>
+    <string name="network_proxy_error">올바른 호스트와 1~65535 사이의 포트를 입력하세요.</string>
+    <string name="network_save_failed">프록시 설정을 저장할 수 없습니다.</string>
+    <string name="network_diagnostics">계정 정보를 보내지 않고 이 경로로 YouTube에 연결되는지 테스트합니다.</string>
+    <string name="network_wireguard">WireGuard 또는 시스템 VPN 설정 열기</string>
+    <string name="network_wireguard_unavailable">VPN 앱에서 WireGuard 프로필을 선택하세요.</string>
+    <string name="network_webview2_title">WebView2로 무손실 소스 인증</string>
+    <string name="network_webview2_detail">Windows 전용입니다. WebView2를 사용할 수 없으면 기본 브라우저를 엽니다.</string>
+    <string name="youtube_search_failed">YouTube 검색에 실패했습니다. 다시 시도하세요.</string>
 </resources>

@@ -983,7 +983,8 @@ object YtMusicRepository {
             val shelf = InnertubeParser.parsePlaylistShelf(response)
             (shelf?.songs ?: InnertubeParser.collectSongsDeep(response)).forEach { out[it.videoId] = it }
             val token = shelf?.continuation ?: InnertubeParser.continuationToken(response)
-            if (token.isNullOrBlank() || !seen.add(token) || page++ >= MAX_PAGES) break
+            if (token == null || page++ >= MAX_PAGES) break
+            if (token.isBlank() || !seen.add(token)) break
             response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
         }
         return out.values.toList()

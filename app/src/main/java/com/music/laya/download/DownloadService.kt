@@ -61,6 +61,7 @@ class DownloadService : Service() {
         promote()
 
         if (intent?.action == ACTION_CANCEL_ALL) {
+            LikedDownloads.stopBatch()
             Downloads.active.value.keys.toList().forEach(Downloads::cancel)
             shutdown(stopWork = true)
             return START_NOT_STICKY
@@ -135,7 +136,7 @@ class DownloadService : Service() {
             val job = scope.launch { Downloads.run(this@DownloadService, song) }
             Downloads.onRunning(song.videoId, job)
             job.join()
-            Downloads.onIdle(song.videoId)
+            Downloads.onIdle(song.videoId, job)
         }
     }
 

@@ -26,6 +26,10 @@ object LikedDownloads {
     private val enabled = MutableStateFlow<Boolean?>(null)
     val setting = enabled.asStateFlow()
     private val revision = MutableStateFlow(0L)
+    // Cancel All invalidates the current traversal without scheduling a replacement.
+    private var cancelledBatches = 0L
+    fun stopBatch() { cancelledBatches++ }
+
     private var change: ((Boolean) -> Unit)? = null
 
     fun setEnabled(value: Boolean) { change?.invoke(value) }
@@ -50,7 +54,9 @@ object LikedDownloads {
                     on == true && automaticNetworkAllowed(metered, wifi)
                 }.distinctUntilChanged().collectLatest { allowed ->
                     if (allowed) revision.collect { generation ->
+                        val batch = cancelledBatches
                         synchronize(context) {
+                            batch == cancelledBatches &&
                             currentListener() == owner && enabled.value == true && generation == revision.value &&
                                 automaticNetworkAllowed(AppSettings.meteredConnection.value, AppSettings.wifiOnlyDownloads.value)
                         }

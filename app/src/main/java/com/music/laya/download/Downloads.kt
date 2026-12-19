@@ -263,18 +263,28 @@ object Downloads {
      * window finds no job to stop, but [onRunning] then finds the id it was
      * told to run is no longer wanted, and stops it on arrival.
      */
-    fun cancel(videoId: String) = cancelIfOwned(videoId, null)
+    fun cancel(videoId: String) {
+        cancelIfOwned(videoId, null)
+    }
 
-    internal fun cancelAutomatic(videoId: String, ticket: Any) = cancelIfOwned(videoId, ticket)
+    internal suspend fun cancelAutomatic(videoId: String, ticket: Any) {
+        val job = cancelIfOwned(videoId, ticket) ?: return
+        // A new listener must not claim this id until the cancelled worker has finished cleanup.
+        withContext(kotlinx.coroutines.NonCancellable) {
+            job.join()
+            onIdle(videoId, job)
+        }
+    }
 
-    private fun cancelIfOwned(videoId: String, ticket: Any?) {
+    private fun cancelIfOwned(videoId: String, ticket: Any?): Job? {
         val job = synchronized(lock) {
             if (ticket != null && (automatic[videoId] !== ticket ||
-                    (_active.value[videoId] !is DownloadState.Queued && _active.value[videoId] !is DownloadState.Running))) return
+                    (_active.value[videoId] !is DownloadState.Queued && _active.value[videoId] !is DownloadState.Running))) return null
             automatic.remove(videoId)
             pending.remove(videoId)
-            if (videoId !in running) return@synchronized null
-            running.remove(videoId)
+            // Keep a live job reserved until onIdle. Remove a not-yet-attached claim immediately
+            // so onRunning cancels it instead of letting it start.
+            running[videoId] ?: running.remove(videoId)
         }
         job?.cancel()
         clear(videoId)
@@ -282,6 +292,7 @@ object Downloads {
         // check on, so it leaves the manager rather than sitting in it as a
         // permanent "cancelled" row.
         DownloadSession.forget(videoId)
+        return job
     }
 
     // ---- The record ---------------------------------------------------------
@@ -835,8 +846,12 @@ object Downloads {
     }
 
     /** [videoId] is finished, one way or another, and no longer holds a worker. */
-    internal fun onIdle(videoId: String) {
-        synchronized(lock) { running.remove(videoId); automatic.remove(videoId) }
+    internal fun onIdle(videoId: String, job: Job) {
+        synchronized(lock) {
+            if (running[videoId] !== job) return
+            running.remove(videoId)
+            automatic.remove(videoId)
+        }
     }
 
     /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */

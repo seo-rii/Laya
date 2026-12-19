@@ -226,6 +226,7 @@ fun DownloadManagerSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
                         // Only what is still going. Cancelling a finished row
                         // would drop it from the list, which is the one thing
                         // this sheet exists to still be showing.
+                        com.music.laya.download.LikedDownloads.stopBatch()
                         items.filterNot { it.progress.settled }
                             .forEach { Downloads.cancel(it.videoId) }
                     },

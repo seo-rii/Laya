@@ -280,8 +280,9 @@ object AudioCache {
     private const val DAY_MS = 86_400_000L
 
     fun protectPlayback(id: String?) {
-        if (evictor.playingId == id) return
-        evictor.playingId = id
+        val key = id?.let(::cacheKeyBaseOf)
+        if (evictor.playingId == key) return
+        evictor.playingId = key
         if (::cache.isInitialized) scope.launch { evictor.applyNow(cache) }
     }
 

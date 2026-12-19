@@ -830,11 +830,11 @@ object TrackMatcher {
     /** `~` and the wave dash `〜` join words in Japanese titles ("真夜中のドア〜stay"). */
     private val WORD_SPLIT = Regex("""[\s.·~〜]+""")
     /**
-     * What survives into identity: any language's letters and digits.
+     * What survives into identity: letters, digits and marks such as Indic vowel signs.
      * ASCII-only (`[^a-z0-9]`) is what emptied every CJK/Devanagari title to
      * `""` — and an empty core matches nothing and asks for nothing.
      */
-    private val NON_ALNUM = Regex("""[^\p{L}\p{N}]""")
+    private val NON_ALNUM = Regex("""[^\p{L}\p{M}\p{N}]""")
     private val LATIN = Regex("[a-z0-9]")
     private const val LATIN_QUERY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789 "
     private val KANA_ROMAJI: Map<Char, String> = run {

@@ -32,6 +32,9 @@ class CanvasMatchTest {
     @Test
     fun `accents and width fold without losing sound distinctions`() {
         assertEquals("beyonce", "Ｂｅｙｏｎｃｅ\u0301".normalizeForMatch())
+        assertTrue("Sơn Tùng".matchesCanvasName("Son Tung"))
+        assertTrue("İstanbul".matchesCanvasName("Istanbul"))
+        assertTrue("Łódź".matchesCanvasName("Lodz"))
         assertTrue("が".matchesCanvasName("か\u3099"))
         assertFalse("が".matchesCanvasName("か"))
         assertFalse("माता".matchesCanvasName("मेता"))

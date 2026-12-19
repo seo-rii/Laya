@@ -105,6 +105,14 @@ class DesktopMatcherTest {
     }
 
     @Test
+    fun vowelSignsRemainPartOfTitlesAndCredits() {
+        val track = Song("v", "काला", "माता", null)
+        assertEquals(listOf("काला माता", "काला"), DesktopTrackMatcher.queries(track))
+        assertNull(DesktopTrackMatcher.best(listOf(track.copy(title = "किला")), track))
+        assertNull(DesktopTrackMatcher.best(listOf(track.copy(artist = "मेता")), track))
+    }
+
+    @Test
     fun normalizationKeepsTheDesktopFallbackStrict() {
         val target = Song("v", "밤", "Ｖ", null, durationText = "3:00")
         val copy = Song("copy", "밤", "V", null, durationText = "3:00")

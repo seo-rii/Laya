@@ -7,14 +7,17 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopWireGuardTest {
@@ -91,6 +94,47 @@ class DesktopWireGuardTest {
         } finally {
             tunnel.shutdown()
         }
+        assertEquals(TunnelState.Off, tunnel.status.value)
+    }
+
+    @Test
+    fun replacingAWaitingWorkerCannotOverlapTheOriginalProcessCleanup() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val closing = CompletableDeferred<Unit>()
+        val allowExit = CompletableDeferred<Unit>()
+        val replacement = CompletableDeferred<String>()
+        val tunnel = DesktopWireGuard(run = { file, _ ->
+            if (file.toString() == "first") {
+                started.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) {
+                        closing.complete(Unit)
+                        allowExit.await()
+                    }
+                }
+            } else {
+                replacement.complete(file.toString())
+                awaitCancellation()
+            }
+        })
+        try {
+            withTimeout(5_000) {
+                tunnel.connect(Path.of("first"))
+                started.await()
+                tunnel.connect(Path.of("waiting"))
+                closing.await()
+                tunnel.connect(Path.of("last"))
+                assertNull(withTimeoutOrNull(200) { replacement.await() })
+                allowExit.complete(Unit)
+                assertEquals("last", replacement.await())
+            }
+        } finally {
+            allowExit.complete(Unit)
+            tunnel.shutdown()
+        }
+        tunnel.connect(Path.of("after-shutdown"))
         assertEquals(TunnelState.Off, tunnel.status.value)
     }
 

@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -22,6 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal sealed interface TunnelState {
@@ -37,7 +38,9 @@ internal class DesktopWireGuard(
     private val run: suspend (Path, (TunnelState) -> Unit) -> Unit = ::runWireGuard,
     private val routeChanged: () -> Unit = {},
 ) {
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val session = SupervisorJob()
+    private val scope = CoroutineScope(Dispatchers.IO + session)
+    private val lifecycle = Mutex()
     private val state = MutableStateFlow<TunnelState>(TunnelState.Off)
     val status = state.asStateFlow()
     private var generation = 0L
@@ -45,23 +48,30 @@ internal class DesktopWireGuard(
 
     @Synchronized
     fun connect(profile: Path) {
+        if (!session.isActive) return
         val request = ++generation
-        val old = worker
         state.value = TunnelState.Starting
-        old?.cancel()
+        worker?.cancel()
         worker = scope.launch {
-            old?.join()
-            try {
-                routeChanged()
-                run(profile) { update -> publish(request, update) }
-                if (status.value is TunnelState.Connected || status.value == TunnelState.Starting) {
+            // Joining only the last request loses the original child when a waiting
+            // replacement is itself cancelled. Hold this lock through process cleanup.
+            lifecycle.withLock {
+                currentCoroutineContext().ensureActive()
+                try {
+                    routeChanged()
+                    run(profile) { update -> publish(request, update) }
+                    if (status.value is TunnelState.Connected || status.value == TunnelState.Starting) {
+                        publish(request, TunnelState.Failed)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // File names, endpoints, keys and native diagnostics never enter UI or application logs.
                     publish(request, TunnelState.Failed)
+                } finally {
+                    // Retire idle connections through the old local listener on exit as well.
+                    runCatching { routeChanged() }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // File names, endpoints, keys and native diagnostics never enter UI or application logs.
-                publish(request, TunnelState.Failed)
             }
         }
     }
@@ -79,8 +89,11 @@ internal class DesktopWireGuard(
     }
 
     fun shutdown() {
-        disconnect()
-        runBlocking { withTimeoutOrNull(3_000) { worker?.cancelAndJoin() } }
+        synchronized(this) {
+            disconnect()
+            session.cancel()
+        }
+        runBlocking { withTimeoutOrNull(3_000) { session.join() } }
     }
 }
 
@@ -126,6 +139,7 @@ internal suspend fun runWireGuard(profile: Path, publish: (TunnelState) -> Unit)
         currentCoroutineContext().ensureActive()
         val bytes = readProfile(profile) ?: return publish(TunnelState.InvalidProfile)
         val child = try {
+            currentCoroutineContext().ensureActive()
             ProcessBuilder(executable.toAbsolutePath().toString())
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start()

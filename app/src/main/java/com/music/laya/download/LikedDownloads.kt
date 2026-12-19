@@ -21,17 +21,28 @@ import kotlinx.coroutines.flow.update
 internal fun automaticNetworkAllowed(metered: Boolean?, unmeteredOnly: Boolean) =
     metered != null && (!unmeteredOnly || !metered)
 
+/** A like may have scheduled another pass while the current song was downloading.
+ * Cancel All covers that pending pass too, even if connectivity changes afterwards.
+ */
+internal class LikedDownloadBatches {
+    private val revision = MutableStateFlow(0L)
+    val changes = revision.asStateFlow()
+    private var cancelled: Long? = null
+
+    fun request() = revision.update { it + 1 }
+    fun stop() { cancelled = revision.value }
+    fun active(generation: Long) = generation == revision.value && generation != cancelled
+}
+
 /** Only the active profile may opt in. Completed files live in the usual device downloads folder. */
 object LikedDownloads {
     private val enabled = MutableStateFlow<Boolean?>(null)
     val setting = enabled.asStateFlow()
-    private val revision = MutableStateFlow(0L)
-    // Cancel All invalidates the current traversal without scheduling a replacement.
-    private var cancelledBatches = 0L
+    private val batches = LikedDownloadBatches()
     private var retryOnResume = false
     fun stopBatch() {
         retryOnResume = false
-        cancelledBatches++
+        batches.stop()
     }
 
     fun foreground() {
@@ -44,7 +55,7 @@ object LikedDownloads {
     private var change: ((Boolean) -> Unit)? = null
 
     fun setEnabled(value: Boolean) { change?.invoke(value) }
-    fun likesChanged() { revision.update { it + 1 } }
+    fun likesChanged() = batches.request()
 
     suspend fun observe(context: Context, identities: Flow<String?>, currentListener: () -> String?) {
         val prefs = context.getSharedPreferences("liked_downloads", Context.MODE_PRIVATE)
@@ -53,10 +64,12 @@ object LikedDownloads {
             enabled.value = null
             retryOnResume = false
             if (owner == null) return@collectLatest
+            batches.request()
             enabled.value = prefs.getBoolean(owner, false)
             val setter: (Boolean) -> Unit = { value ->
                 if (owner == currentListener()) {
                     prefs.edit().putBoolean(owner, value).apply()
+                    if (value && enabled.value != true) batches.request()
                     enabled.value = value
                 }
             }
@@ -65,11 +78,9 @@ object LikedDownloads {
                 combine(enabled, AppSettings.meteredConnection, AppSettings.wifiOnlyDownloads) { on, metered, wifi ->
                     on == true && automaticNetworkAllowed(metered, wifi)
                 }.distinctUntilChanged().collectLatest { allowed ->
-                    if (allowed) revision.collect { generation ->
-                        val batch = cancelledBatches
+                    if (allowed) batches.changes.collect { generation ->
                         synchronize(context) {
-                            batch == cancelledBatches &&
-                            currentListener() == owner && enabled.value == true && generation == revision.value &&
+                            batches.active(generation) && currentListener() == owner && enabled.value == true &&
                                 automaticNetworkAllowed(AppSettings.meteredConnection.value, AppSettings.wifiOnlyDownloads.value)
                         }
                     }

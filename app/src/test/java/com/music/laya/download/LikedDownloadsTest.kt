@@ -19,6 +19,22 @@ class LikedDownloadsTest {
         assertTrue(automaticNetworkAllowed(false, false))
     }
 
+    @Test
+    fun cancelAllAlsoStopsAPendingLikesRefreshUntilANewRequest() {
+        val batches = LikedDownloadBatches()
+        val downloading = batches.changes.value
+        batches.request()
+        val pending = batches.changes.value
+        assertFalse(batches.active(downloading))
+        assertTrue(batches.active(pending))
+        batches.stop()
+        assertFalse(batches.active(pending))
+        assertFalse(batches.active(batches.changes.value))
+        batches.request()
+        assertTrue(batches.active(batches.changes.value))
+        assertFalse(batches.active(pending))
+    }
+
     private fun track(id: String) = Song(id, "Title", "Artist", null)
 
     @Test

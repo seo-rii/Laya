@@ -1,5 +1,10 @@
 package com.music.laya.desktop
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.music.laya.data.LosslessStatus
+import com.music.laya.data.NerdStats
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,11 +39,14 @@ internal fun DesktopAudioPipelineDialog(
     sourceName: String?,
     pipeline: DesktopAudioPipeline,
     onDismiss: () -> Unit,
+    onOpenSources: () -> Unit,
     mediaId: String? = null,
 ) {
-    val upgradeMisses by com.music.laya.data.NerdStats.upgradeMisses.collectAsState()
+    val upgradeMisses by NerdStats.upgradeMisses.collectAsState()
+    val lookups by NerdStats.losslessLookups.collectAsState()
+    val racing by NerdStats.racingLossless.collectAsState()
     DesktopDialogPanel(onDismiss = onDismiss, maxWidth = 460) {
-        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text(
                 DesktopStrings["audio_pipeline", "Audio pipeline"],
                 style = MaterialTheme.typography.titleLarge,
@@ -56,6 +64,27 @@ internal fun DesktopAudioPipelineDialog(
                 PipelineRow(DesktopStrings["pipeline_bit_depth", "Bit depth"], source?.bitDepth?.let { "$it-bit" })
                 PipelineRow(DesktopStrings["pipeline_channels", "Channels"], channelLabel(source?.channels))
                 PipelineRow(DesktopStrings["source", "Source"], sourceName)
+                mediaId?.let { id ->
+                    lookups[id]?.let { lookup ->
+                        val fallback by lookup.fallback.collectAsState()
+                        fallback?.visible(id in racing, source?.isLossless == true || source?.isDolbyAtmos == true)?.let { status ->
+                            PipelineRow(DesktopStrings["lossless", "Lossless"], DesktopStrings["lossless_status_${status.name.lowercase()}"])
+                            Row(Modifier.padding(horizontal = 8.dp)) {
+                                if (status == LosslessStatus.VERIFY_AGAIN) {
+                                    TextButton(onClick = {
+                                        onDismiss()
+                                        onOpenSources()
+                                    }) {
+                                        Text(DesktopStrings["sources", "Sources"])
+                                    }
+                                }
+                                TextButton(onClick = { DesktopExternalLinks.copy(status.diagnostic) }) {
+                                    Text(DesktopStrings["copy_code", "Copy code"])
+                                }
+                            }
+                        }
+                    }
+                }
                 mediaId?.let { upgradeMisses[it] }?.let { why ->
                     PipelineRow(DesktopStrings["pipeline_upgrade", "Upgrade"], DesktopStrings.format("pipeline_upgrade_not_used", why, fallback = "Not used: %1\$s"))
                 }

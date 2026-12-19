@@ -1,5 +1,6 @@
 package com.music.laya.desktop
 
+import com.music.laya.data.LosslessStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -8,6 +9,14 @@ import kotlin.test.assertTrue
 
 /** The string catalogue: what it holds, what it falls back to, and that it is really translated. */
 class DesktopStringsTest {
+
+    @Test
+    fun `every lossless diagnosis has a pipeline label`() {
+        for (status in LosslessStatus.entries) {
+            val key = "lossless_status_${status.name.lowercase()}"
+            assertNotEquals(key, DesktopStrings[key])
+        }
+    }
 
     @Test
     fun `every language offered has a catalogue behind it`() {

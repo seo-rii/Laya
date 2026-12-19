@@ -633,37 +633,16 @@ internal fun CurrentLyricStrip(
     trackKey: String,
     playhead: LyricPlayhead,
     isPlaying: Boolean,
-    durationMs: Long,
     lyricsUnavailable: Boolean,
     loadingText: String,
     onClick: () -> Unit,
 ) {
-    // Compute the active lyric text so we can determine RTL direction at the
-    // strip level.  This lets us override the parent Column's forced
-    // CenterHorizontally alignment and flush RTL lines to the right edge.
-    val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
-    var stripRtl by remember { mutableStateOf(false) }
-    var activeText by remember { mutableStateOf("") }
-    if (isSynced) {
-        val clock = rememberLyricClock(trackKey, playhead, isPlaying)
-        val index by remember(lines) {
-            derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
-        }
-        val current = lines.getOrNull(index)
-        val instrumental = current == null || current.isGap
-        val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
-        val intro = instrumental && firstSung >= 0 && index < firstSung
-        val introLines = stringArrayResource(Res.array.lyrics_intro_lines)
-        val introLine = remember(trackKey) { introLines.random() }
-        activeText = when {
-            intro -> introLine
-            instrumental -> stringResource(Res.string.instrumental)
-            else -> current.text
-        }
-        stripRtl = isRtl(activeText)
+    val clock = rememberLyricClock(trackKey, playhead, lines, isPlaying)
+    val index by remember(lines, clock) {
+        derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
     }
-
-    val align: Alignment = if (stripRtl) Alignment.CenterStart else Alignment.CenterStart
+    val stripRtl = lines.getOrNull(index)?.let { !it.isGap && isRtl(it.text) } == true
+    val align = Alignment.CenterStart
 
     CompositionLocalProvider(LocalLayoutDirection provides if (stripRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Box(
@@ -679,9 +658,8 @@ internal fun CurrentLyricStrip(
                 CurrentLyricLine(
                     lines = lines,
                     trackKey = trackKey,
-                    playhead = playhead,
-                    isPlaying = isPlaying,
-                    durationMs = durationMs,
+                    clock = clock,
+                    index = index,
                     onClick = onClick,
                     modifier = Modifier
                         .align(align),
@@ -741,57 +719,42 @@ internal fun rememberLyricPlayhead(position: PlaybackPosition): LyricPlayhead {
 
 private fun nanosToMs(nanos: Long): Double = nanos / 1_000_000.0
 
-/**
- * The song position, ticking every frame.
- *
- * The player reports where it is about twice a second, which is fine for a
- * scrubber and far too coarse for a highlight that has to keep up with a
- * singer. This runs a clock on the frames in between and lets the readings
- * steer it — see [LyricClock] for why steering, rather than setting, is the
- * difference between a sweep that glides and one that stutters or stalls.
- *
- * Returned as state rather than a plain value on purpose: read inside a draw
- * lambda, only the draw phase re-runs each frame. Read in composition, the
- * whole line would recompose sixty times a second.
- */
+/** A hidden or iconified AWT window can keep its Compose content alive. */
+val LocalPlayerWindowVisible = androidx.compose.runtime.compositionLocalOf { true }
+
+/** Only visible word sweeps need interpolated frames. A seek while paused is still a reading. */
+internal enum class LyricUpdates { NONE, READINGS, SWEEP }
+
+internal fun lyricUpdates(visible: Boolean, timed: Boolean, words: Boolean, playing: Boolean, reduced: Boolean) =
+    when {
+        !visible || !timed -> LyricUpdates.NONE
+        !words || !playing || reduced -> LyricUpdates.READINGS
+        else -> LyricUpdates.SWEEP
+    }
+
 @Composable
 private fun rememberLyricClock(
     trackKey: Any,
     playhead: LyricPlayhead,
+    lines: List<LyricLine>,
     isPlaying: Boolean,
+    active: Boolean = true,
 ): MutableLongState {
-    val clock = remember(trackKey) {
+    val clock = remember(trackKey, playhead) {
         mutableLongStateOf(Snapshot.withoutReadObservation { playhead.positionMs })
     }
-    val engine = remember(trackKey) { LyricClock(clock.longValue) }
-
-    // Not moving: each reading is the truth, including a seek made while paused.
-    // Followed off the snapshot rather than read here, so a reading recomposes
-    // nothing.
-    if (!isPlaying) {
-        LaunchedEffect(engine, playhead) {
-            snapshotFlow { playhead.positionMs }.collect { positionMs ->
-                engine.hold(positionMs, nanosToMs(System.nanoTime()))
-                clock.longValue = positionMs
-            }
+    val timed = remember(lines) { lines.any { it.timeMs > 0L || it.isWordSynced } }
+    val words = remember(lines) { lines.any { it.isWordSynced || it.background?.isWordSynced == true } }
+    val reduced by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val visible = rememberIsForeground() && LocalPlayerWindowVisible.current && active
+    val updates = lyricUpdates(visible, timed, words, isPlaying, reduced)
+    LaunchedEffect(clock, updates) {
+        if (updates == LyricUpdates.NONE) return@LaunchedEffect
+        if (updates == LyricUpdates.READINGS) {
+            snapshotFlow { playhead.positionMs }.collect { clock.longValue = it }
+            return@LaunchedEffect
         }
-    }
-
-    // Gated on the app being on screen. The loop asks for a frame, writes a
-    // value that invalidates a drawing, and is handed the next frame for it —
-    // which is a request to render continuously for as long as it runs. That is
-    // the right trade for a lyric being read and the wrong one for a phone in a
-    // pocket, and the composition alone cannot tell the two apart.
-    //
-    // Every start is a fresh run from the latest reading, so neither a pause
-    // nor a spell in the background is mistaken for one very long frame.
-    //
-    // One loop for the whole run, reading the playhead itself. Keyed on the
-    // reading instead, every reading restarted it, and each restart spent a
-    // frame waiting for its first frame time — a hitch twice a second.
-    val foreground = rememberIsForeground()
-    LaunchedEffect(engine, playhead, isPlaying, foreground) {
-        if (!isPlaying || !foreground) return@LaunchedEffect
+        val engine = LyricClock(playhead.positionMs)
         engine.restart()
         while (true) {
             withFrameNanos { frameNanos ->
@@ -809,6 +772,9 @@ private fun rememberLyricClock(
                     discontinuity = playhead.discontinuity,
                 )
             }
+            // Wait before requesting the next frame. Skipping work inside a hot frame
+            // callback alone would still drive the window at the monitor refresh rate.
+            delay(33L)
         }
     }
     return clock
@@ -2105,7 +2071,7 @@ internal fun LyricsPanel(
             onDispose { release() }
         }
     }
-    val clock = rememberLyricClock(trackKey, playhead, panelPlaying)
+    val clock = rememberLyricClock(trackKey, playhead, lines, isPlaying, active)
     val subReveal = rememberSubLyricsReveal(subLines, trackKey)
 
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
@@ -2114,7 +2080,7 @@ internal fun LyricsPanel(
     // panel into lanes for it would just be a narrower panel.
     val duet = remember(lines) { lines.any { it.alignment == LyricAlignment.End } }
 
-    val activeRows by remember(lines, isSynced) {
+    val activeRows by remember(lines, isSynced, clock) {
         derivedStateOf {
             if (!isSynced) emptyList() else activeLyricRows(lines, clock.longValue)
         }
@@ -2129,7 +2095,7 @@ internal fun LyricsPanel(
     //
     // Kept apart from [scrollLine] on purpose: this leads, and the sweep must
     // not. Everything lit by the clock still goes through the real one.
-    val leadLine by remember(lines, isSynced) {
+    val leadLine by remember(lines, isSynced, clock) {
         derivedStateOf {
             if (!isSynced) {
                 -1
@@ -3079,9 +3045,8 @@ private fun String.stripParens(): String = replace("(", "").replace(")", "").tri
 private fun CurrentLyricLine(
     lines: List<LyricLine>,
     trackKey: Any,
-    playhead: LyricPlayhead,
-    isPlaying: Boolean,
-    durationMs: Long,
+    clock: MutableLongState,
+    index: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -3120,11 +3085,6 @@ private fun CurrentLyricLine(
         return
     }
 
-    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
-
-    val index by remember(lines) {
-        derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
-    }
     val current = lines.getOrNull(index)
     // Before the first line, and through instrumental breaks, show the note.
     val instrumental = current == null || current.isGap

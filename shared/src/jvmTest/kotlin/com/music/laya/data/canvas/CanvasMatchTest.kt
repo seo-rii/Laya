@@ -1,6 +1,7 @@
 package com.music.laya.data.canvas
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -17,5 +18,32 @@ class CanvasMatchTest {
     fun `a different song by the same artist still does not`() {
         val other = CanvasArtwork("u", null, "Sajni (From \"Laapataa Ladies\")", artist, null)
         assertFalse(other.matches("Chann (Ranjha Jogiya)", "Sachin-Jigar, Arijit Singh, Amitabh Bhattacharya", null))
+    }
+
+    @Test
+    fun `provider credits preserve names across scripts and separators`() {
+        val artists = listOf("林", "뷔", "Кино")
+        assertTrue(canvasMatches("夜", artists, "夜", "КИНО，林、뷔"))
+        assertFalse(canvasMatches("夜", artists, "雨", "林"))
+        assertFalse(canvasMatches("夜", artists, "夜", "林 ＆ 嵐"))
+        assertFalse(canvasMatches("!", listOf("X"), "?", "X"))
+    }
+
+    @Test
+    fun `accents and width fold without losing sound distinctions`() {
+        assertEquals("beyonce", "Ｂｅｙｏｎｃｅ\u0301".normalizeForMatch())
+        assertTrue("が".matchesCanvasName("か\u3099"))
+        assertFalse("が".matchesCanvasName("か"))
+        assertFalse("माता".matchesCanvasName("मेता"))
+        assertFalse("ёлка".matchesCanvasName("елка"))
+    }
+
+    @Test
+    fun `a Korean credit cannot hide a different title or album`() {
+        val clip = CanvasArtwork("u", title = "밤 (Official Audio)", artist = "뷔", album = "겨울")
+        assertTrue(clip.matches("밤", "뷔", "겨울"))
+        assertFalse(clip.matches("낮", "뷔", "겨울"))
+        assertFalse(clip.matches("밤", "뷔", "봄"))
+        assertFalse(CanvasArtwork("u", title = "밤", artist = "V").matches("낮", "V", null))
     }
 }

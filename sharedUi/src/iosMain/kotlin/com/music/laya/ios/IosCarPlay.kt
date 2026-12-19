@@ -8,13 +8,10 @@ import com.music.laya.sharedui.resources.Res
 import com.music.laya.sharedui.resources.downloads
 import com.music.laya.sharedui.resources.listen_together_nothing_playing
 import com.music.laya.sharedui.resources.queue
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 private const val SECTION_LIMIT = 40
@@ -56,9 +53,7 @@ class IosCarPlaySession(engine: AudioEngine, cast: CastNative, host: CarPlayHost
             val queueTitle = getString(Res.string.queue)
             val downloadsTitle = getString(Res.string.downloads)
             val emptyTitle = getString(Res.string.listen_together_nothing_playing)
-            val saved = IosDownloads.savedIds.map {
-                withContext(Dispatchers.Default) { IosDownloads.songs(SECTION_LIMIT) }
-            }
+            val saved = IosDownloads.observeSongs(SECTION_LIMIT)
             snapshotFlow { Triple(player.queue, player.index, player.isPlaying) }
                 .combine(saved) { state, songs -> state to songs }
                 .collect { (state, songs) ->

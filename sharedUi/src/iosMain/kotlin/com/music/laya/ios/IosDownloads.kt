@@ -42,6 +42,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -235,14 +236,18 @@ internal object IosDownloads {
         localUri = urlOf(fileOf(e)), localPath = fileOf(e).toString(), downloadFormat = e.badge,
     )
 
-    /** CarPlay only needs the newest playable entries, without opening files for duration probes. */
-    internal fun songs(limit: Int = Int.MAX_VALUE): List<Song> = saved.value.values.asSequence()
+    /** Saving another format can replace a local URL without changing the set of video IDs. */
+    fun observeSongs(limit: Int) = saved.map { entries ->
+        withContext(Dispatchers.Default) { songs(entries.values, limit) }
+    }
+
+    private fun songs(entries: Collection<Entry>, limit: Int = Int.MAX_VALUE): List<Song> = entries.asSequence()
         .sortedByDescending { it.added }.filter(::onDisk).take(limit).map(::localSong).toList()
 
     /** The Downloads page, newest first. */
     fun page(): DetailPage {
         fillDurations()
-        val songs = songs()
+        val songs = songs(saved.value.values)
         return DetailPage(DOWNLOADS_BROWSE_ID, blocking { getString(Res.string.downloads) }, blocking { getPluralString(Res.plurals.song_count_plural, songs.size, songs.size) }, songs.firstOrNull()?.thumbnailUrl, UiState.Success(songs))
     }
 

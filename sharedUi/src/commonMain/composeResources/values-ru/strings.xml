@@ -1165,4 +1165,8 @@
     <string name="stop_using_folder_subtitle">«Локальная музыка» снова читает только папку Laya</string>
     <string name="lyrics_this_track">Этот трек</string>
     <string name="lyrics_all_tracks">Все треки</string>
+    <string name="lyrics_text_size">Размер текста песни</string>
+    <string name="lyrics_text_weight">Толщина шрифта</string>
+    <string name="lyrics_show_provider">Показывать источник текста</string>
+    <string name="lyrics_sample">Строчка из песни</string>
 </resources>

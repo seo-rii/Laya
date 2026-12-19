@@ -217,4 +217,8 @@
     <string name="youtube_premium_audio_subtitle">לחשבונות YouTube Premium: הזרמת אודיו ב-256 kbps. השאירו כבוי בחשבון חינמי, אחרת השירים יתחילו לאט יותר.</string>
     <string name="lyrics_this_track">השיר הזה</string>
     <string name="lyrics_all_tracks">כל השירים</string>
+    <string name="lyrics_text_size">גודל מילות השיר</string>
+    <string name="lyrics_text_weight">עובי הגופן</string>
+    <string name="lyrics_show_provider">הצגת מקור המילים</string>
+    <string name="lyrics_sample">שורה מתוך השיר</string>
 </resources>

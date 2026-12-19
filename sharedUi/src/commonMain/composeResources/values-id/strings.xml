@@ -1134,4 +1134,8 @@
     <string name="stop_using_folder_subtitle">Musik Lokal kembali hanya ke folder Laya</string>
     <string name="lyrics_this_track">Lagu ini</string>
     <string name="lyrics_all_tracks">Semua lagu</string>
+    <string name="lyrics_text_size">Ukuran lirik</string>
+    <string name="lyrics_text_weight">Ketebalan huruf</string>
+    <string name="lyrics_show_provider">Tampilkan penyedia lirik</string>
+    <string name="lyrics_sample">Sebaris lirik lagu</string>
 </resources>

@@ -1134,4 +1134,8 @@
     <string name="stop_using_folder_subtitle">Nhạc trên thiết bị chỉ đọc lại thư mục của Laya</string>
     <string name="lyrics_this_track">Bài này</string>
     <string name="lyrics_all_tracks">Tất cả bài hát</string>
+    <string name="lyrics_text_size">Cỡ lời bài hát</string>
+    <string name="lyrics_text_weight">Độ đậm phông chữ</string>
+    <string name="lyrics_show_provider">Hiện nguồn lời bài hát</string>
+    <string name="lyrics_sample">Một dòng lời bài hát</string>
 </resources>

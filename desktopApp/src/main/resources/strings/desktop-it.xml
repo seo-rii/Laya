@@ -215,4 +215,8 @@
     <string name="youtube_premium_audio_subtitle">Per gli account YouTube Premium: riproduci l\'audio a 256 kbps. Lascialo disattivato con un account gratuito, altrimenti i brani partono più lentamente.</string>
     <string name="lyrics_this_track">Questo brano</string>
     <string name="lyrics_all_tracks">Tutti i brani</string>
+    <string name="lyrics_text_size">Dimensione del testo</string>
+    <string name="lyrics_text_weight">Spessore del carattere</string>
+    <string name="lyrics_show_provider">Mostra la fonte del testo</string>
+    <string name="lyrics_sample">Un verso della canzone</string>
 </resources>

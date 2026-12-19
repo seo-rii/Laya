@@ -1147,4 +1147,8 @@
     <string name="stop_using_folder_subtitle">Música local volta a usar só a pasta do Laya</string>
     <string name="lyrics_this_track">Esta música</string>
     <string name="lyrics_all_tracks">Todas as músicas</string>
+    <string name="lyrics_text_size">Tamanho da letra</string>
+    <string name="lyrics_text_weight">Espessura da fonte</string>
+    <string name="lyrics_show_provider">Mostrar provedor da letra</string>
+    <string name="lyrics_sample">Um verso da canção</string>
 </resources>

@@ -2078,6 +2078,7 @@ internal fun LyricsPanel(
     }
     val clock = rememberLyricClock(trackKey, playhead, panelPlaying)
     val subReveal = rememberSubLyricsReveal(subLines, trackKey)
+    val appearance by AppSettings.lyricsTuning.appearance.collectAsStateWithLifecycle()
 
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     // Only a song that actually names a second voice is laid out as one. A
@@ -2502,17 +2503,17 @@ internal fun LyricsPanel(
                 val alignEnd = duet && line.alignment == LyricAlignment.End
                 val style = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 34.sp,
-                        lineHeight = 41.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 34.sp * appearance.scale,
+                        lineHeight = 41.sp * appearance.scale,
+                        fontWeight = FontWeight(appearance.weight),
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                         shadow = LocalLyricsShadow.current,
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 30.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 30.sp * appearance.scale,
+                        lineHeight = 38.sp * appearance.scale,
+                        fontWeight = FontWeight(appearance.weight),
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                         shadow = LocalLyricsShadow.current,
                     )
@@ -2651,9 +2652,9 @@ internal fun LyricsPanel(
                 // seeks to the same place.
                 val sub = subReveal.lines?.getOrNull(index)
                 val subStyle = style.copy(
-                    fontSize = SUB_LYRIC_FONT_SIZE,
-                    lineHeight = SUB_LYRIC_LINE_HEIGHT,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = SUB_LYRIC_FONT_SIZE * appearance.scale,
+                    lineHeight = SUB_LYRIC_LINE_HEIGHT * appearance.scale,
+                    fontWeight = FontWeight((appearance.weight - 100).coerceAtLeast(400)),
                 )
                 // The answering voice is only on screen while it is being sung,
                 // the way Apple Music keeps it: it opens on its own clock, just
@@ -2756,8 +2757,8 @@ internal fun LyricsPanel(
                                 line = backing.withoutBracketPunctuation(),
                                 clock = clock,
                                 style = voiceStyle(style.copy(
-                                    fontSize = BACKING_FONT_SIZE,
-                                    lineHeight = BACKING_LINE_HEIGHT,
+                                    fontSize = BACKING_FONT_SIZE * appearance.scale,
+                                    lineHeight = BACKING_LINE_HEIGHT * appearance.scale,
                                 ), backing.text, alignEnd, duet),
                                 isActive = isActive,
                                 sung = sung,
@@ -2787,8 +2788,8 @@ internal fun LyricsPanel(
                                         line = subBacking.withoutBracketPunctuation(),
                                         clock = clock,
                                         style = voiceStyle(subStyle.copy(
-                                            fontSize = SUB_BACKING_FONT_SIZE,
-                                            lineHeight = SUB_BACKING_LINE_HEIGHT,
+                                            fontSize = SUB_BACKING_FONT_SIZE * appearance.scale,
+                                            lineHeight = SUB_BACKING_LINE_HEIGHT * appearance.scale,
                                         ), subBacking.text, alignEnd, duet),
                                         isActive = isActive,
                                         sung = sung,
@@ -3488,6 +3489,7 @@ internal fun rememberLyricsTranslation(
     // Worked out once for both layouts — the portrait player puts it over its
     // half-player, the landscape one under its lyric column — so the two can
     // never disagree about what it says.
+    val appearance by AppSettings.lyricsTuning.appearance.collectAsStateWithLifecycle()
     val status = when {
         translationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.translating_lyrics_to, translationLanguageName)
@@ -3501,6 +3503,7 @@ internal fun rememberLyricsTranslation(
             stringResource(Res.string.lyrics_already_in_language, translationLanguageName)
         romanizationState is LyricsTranslationUiState.SameLanguage ->
             stringResource(Res.string.lyrics_already_romanized)
+        lyricsSource != null && !appearance.showProvider -> stringResource(Res.string.choose_lyrics_provider)
         lyricsSource != null -> stringResource(Res.string.lyrics_by, lyricsSource.label)
         lyricsUnavailable -> stringResource(Res.string.no_lyrics_found)
         lyrics.isNullOrEmpty() -> loadingText

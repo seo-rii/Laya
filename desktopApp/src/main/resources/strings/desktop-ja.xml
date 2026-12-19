@@ -213,4 +213,8 @@
     <string name="youtube_premium_audio_subtitle">YouTube Premium アカウント向け：256 kbps の音声をストリーミングします。無料アカウントではオフのままにしてください。オンにすると再生開始が遅くなります。</string>
     <string name="lyrics_this_track">この曲</string>
     <string name="lyrics_all_tracks">すべての曲</string>
+    <string name="lyrics_text_size">歌詞のサイズ</string>
+    <string name="lyrics_text_weight">文字の太さ</string>
+    <string name="lyrics_show_provider">歌詞の提供元を表示</string>
+    <string name="lyrics_sample">歌の一節</string>
 </resources>

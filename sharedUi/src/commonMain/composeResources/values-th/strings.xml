@@ -1134,4 +1134,8 @@
     <string name="stop_using_folder_subtitle">เพลงในเครื่องกลับไปใช้เฉพาะโฟลเดอร์ของ Laya</string>
     <string name="lyrics_this_track">เพลงนี้</string>
     <string name="lyrics_all_tracks">ทุกเพลง</string>
+    <string name="lyrics_text_size">ขนาดเนื้อเพลง</string>
+    <string name="lyrics_text_weight">ความหนาตัวอักษร</string>
+    <string name="lyrics_show_provider">แสดงแหล่งที่มาของเนื้อเพลง</string>
+    <string name="lyrics_sample">เนื้อเพลงหนึ่งบรรทัด</string>
 </resources>

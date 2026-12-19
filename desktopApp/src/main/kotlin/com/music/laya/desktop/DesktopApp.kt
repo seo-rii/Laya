@@ -66,6 +66,7 @@ import com.music.laya.playback.QueueTimeline.asQueueEntry
 import com.music.laya.data.listentogether.partyQueueIndexOf
 import com.music.laya.data.listentogether.partyUpcomingAfter
 import com.music.laya.ui.LyricsProviderState
+import com.music.laya.ui.components.LyricsAppearanceControls
 import com.music.laya.data.lyrics.LyricTimeline
 import com.music.laya.data.lyrics.LyricsPicks
 import com.music.laya.data.lyrics.LyricsSource
@@ -7541,6 +7542,17 @@ private fun DesktopSettingsScreen(
                             lyricsBlur,
                             onLyricsBlurChange,
                         )
+                        val sizeLabel = DesktopStrings["lyrics_text_size", "Lyrics size"]
+                        val weightLabel = DesktopStrings["lyrics_text_weight", "Font weight"]
+                        val providerLabel = DesktopStrings["lyrics_show_provider", "Show lyrics provider"]
+                        if (settingsRowVisible(sizeLabel, "$weightLabel $providerLabel")) {
+                            LyricsAppearanceControls(
+                                sizeLabel,
+                                weightLabel,
+                                providerLabel,
+                                DesktopStrings["lyrics_sample", "A line of music"],
+                            )
+                        }
                         SettingsNavigationRow(
                             title = DesktopStrings["lyrics_sources", "Lyrics sources"],
                             subtitle = enabledLyricsSources

@@ -215,4 +215,8 @@
     <string name="youtube_premium_audio_subtitle">YouTube Premium অ্যাকাউন্টের জন্য: 256 kbps অডিও স্ট্রিম করুন। ফ্রি অ্যাকাউন্টে এটি বন্ধ রাখুন, নইলে গান শুরু হতে দেরি হবে।</string>
     <string name="lyrics_this_track">এই গান</string>
     <string name="lyrics_all_tracks">সব গান</string>
+    <string name="lyrics_text_size">গানের কথার আকার</string>
+    <string name="lyrics_text_weight">ফন্টের পুরুত্ব</string>
+    <string name="lyrics_show_provider">গানের কথার উৎস দেখান</string>
+    <string name="lyrics_sample">গানের একটি লাইন</string>
 </resources>

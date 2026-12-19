@@ -215,4 +215,8 @@
     <string name="youtube_premium_audio_subtitle">YouTube Premium hesapları için: 256 kbps ses akışı. Ücretsiz hesapta kapalı bırakın, yoksa şarkılar daha yavaş başlar.</string>
     <string name="lyrics_this_track">Bu parça</string>
     <string name="lyrics_all_tracks">Tüm parçalar</string>
+    <string name="lyrics_text_size">Şarkı sözü boyutu</string>
+    <string name="lyrics_text_weight">Yazı kalınlığı</string>
+    <string name="lyrics_show_provider">Şarkı sözü sağlayıcısını göster</string>
+    <string name="lyrics_sample">Şarkıdan bir dize</string>
 </resources>

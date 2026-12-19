@@ -215,4 +215,8 @@
     <string name="youtube_premium_audio_subtitle">Pour les comptes YouTube Premium : diffuse l\'audio en 256 kbit/s. Laissez désactivé avec un compte gratuit, sinon les titres démarrent plus lentement.</string>
     <string name="lyrics_this_track">Ce titre</string>
     <string name="lyrics_all_tracks">Tous les titres</string>
+    <string name="lyrics_text_size">Taille des paroles</string>
+    <string name="lyrics_text_weight">Épaisseur de la police</string>
+    <string name="lyrics_show_provider">Afficher la source des paroles</string>
+    <string name="lyrics_sample">Une ligne de la chanson</string>
 </resources>

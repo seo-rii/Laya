@@ -1,7 +1,17 @@
 package com.music.laya
 
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import com.music.laya.playback.PlaybackPosition
+import com.music.laya.ui.player.LyricClock
+import com.music.laya.ui.player.LyricPlayhead
 import com.music.laya.ui.player.LyricUpdates
+import com.music.laya.ui.player.followLyrics
 import com.music.laya.ui.player.lyricUpdates
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -19,6 +29,25 @@ class LyricUpdatesTest {
                 else -> LyricUpdates.NONE
             }
             assertEquals(expected, lyricUpdates(visible, timed, words, playing, reduced), "flags $bits")
+        }
+    }
+
+    @Test fun aPausedReadingIsNotExtrapolatedAcrossThePause() = runBlocking {
+        for (mode in listOf(LyricUpdates.NONE, LyricUpdates.READINGS)) {
+            val engine = LyricClock(1_000)
+            val position = PlaybackPosition()
+            val sampled = System.nanoTime()
+            position.report(1_000, sampled)
+            val playhead = LyricPlayhead(position, mutableStateOf(0))
+            val display = mutableLongStateOf(0L)
+            val paused = launch(start = CoroutineStart.UNDISPATCHED) {
+                engine.followLyrics(playhead, display, mode, isPlaying = false)
+            }
+            paused.cancelAndJoin()
+            assertEquals(if (mode == LyricUpdates.NONE) 0L else 1_000L, display.longValue)
+            engine.restart()
+            val at = sampled / 1_000_000.0
+            assertEquals(1_000L, engine.frame(at + 60_000, 1_000L, at, 0L))
         }
     }
 }

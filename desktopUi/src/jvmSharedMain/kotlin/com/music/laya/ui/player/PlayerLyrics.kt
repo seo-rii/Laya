@@ -748,36 +748,52 @@ private fun rememberLyricClock(
     val reduced by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val visible = rememberIsForeground() && LocalPlayerWindowVisible.current && active
     val updates = lyricUpdates(visible, timed, words, isPlaying, reduced)
-    LaunchedEffect(clock, updates) {
-        if (updates == LyricUpdates.NONE) return@LaunchedEffect
-        if (updates == LyricUpdates.READINGS) {
-            snapshotFlow { playhead.positionMs }.collect { clock.longValue = it }
-            return@LaunchedEffect
-        }
-        val engine = LyricClock(playhead.positionMs)
-        engine.restart()
-        while (true) {
-            withFrameNanos { frameNanos ->
-                // Readings are stamped on the System.nanoTime clock. The frame
-                // time is that clock too wherever it is a vsync stamp, and is
-                // preferred for being evenly spaced; anywhere it is not, the
-                // two are seconds apart and the real clock is used instead.
-                val system = System.nanoTime()
-                val now = if (abs(system - frameNanos) < SAME_CLOCK_NANOS) frameNanos else system
-                val sampledAt = playhead.sampledAtNanos
-                clock.longValue = engine.frame(
-                    nowMs = nanosToMs(now),
-                    reportedMs = playhead.positionMs,
-                    sampledAtMs = if (sampledAt > 0L) nanosToMs(sampledAt) else Double.NaN,
-                    discontinuity = playhead.discontinuity,
-                )
-            }
-            // Wait before requesting the next frame. Skipping work inside a hot frame
-            // callback alone would still drive the window at the monitor refresh rate.
-            delay(33L)
-        }
+    // Preserve the hold timestamp across pause/resume, including a hidden window.
+    val engine = remember(clock) { LyricClock(Snapshot.withoutReadObservation { clock.longValue }) }
+    LaunchedEffect(clock, updates, isPlaying) {
+        engine.followLyrics(playhead, clock, updates, isPlaying)
     }
     return clock
+}
+
+internal suspend fun LyricClock.followLyrics(
+    playhead: LyricPlayhead,
+    clock: MutableLongState,
+    updates: LyricUpdates,
+    isPlaying: Boolean,
+) {
+    if (updates == LyricUpdates.NONE) {
+        if (!isPlaying) hold(playhead.positionMs, nanosToMs(System.nanoTime()))
+        return
+    }
+    if (updates == LyricUpdates.READINGS) {
+        snapshotFlow { playhead.positionMs }.collect {
+            if (!isPlaying) hold(it, nanosToMs(System.nanoTime()))
+            clock.longValue = it
+        }
+        return
+    }
+    restart()
+    while (true) {
+        withFrameNanos { frameNanos ->
+            // Readings are stamped on the System.nanoTime clock. The frame
+            // time is that clock too wherever it is a vsync stamp, and is
+            // preferred for being evenly spaced; anywhere it is not, the
+            // two are seconds apart and the real clock is used instead.
+            val system = System.nanoTime()
+            val now = if (abs(system - frameNanos) < SAME_CLOCK_NANOS) frameNanos else system
+            val sampledAt = playhead.sampledAtNanos
+            clock.longValue = frame(
+                nowMs = nanosToMs(now),
+                reportedMs = playhead.positionMs,
+                sampledAtMs = if (sampledAt > 0L) nanosToMs(sampledAt) else Double.NaN,
+                discontinuity = playhead.discontinuity,
+            )
+        }
+        // Wait before requesting the next frame. Skipping work inside a hot frame
+        // callback alone would still drive the window at the monitor refresh rate.
+        delay(33L)
+    }
 }
 
 /** A frame time this close to [System.nanoTime] is on the same clock. */

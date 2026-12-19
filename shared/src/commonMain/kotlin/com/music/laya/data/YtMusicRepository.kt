@@ -849,10 +849,22 @@ object YtMusicRepository {
         } else {
             pageOf(response)
         }
+        val listing = page.copy(continuation = songContinuation(browseId, page.continuation))
         // Only a playlist has an owner in the sense that matters — see
         // parsePlaylistOwned — and only its own first response can be asked.
-        if (!browseId.startsWith("VL")) page
-        else page.copy(owned = InnertubeParser.parsePlaylistOwned(response))
+        if (!browseId.startsWith("VL")) listing
+        else listing.copy(owned = InnertubeParser.parsePlaylistOwned(response))
+    }
+
+    /**
+     * A generated radio station can issue fresh continuations indefinitely.
+     * Open its current snapshot and let AutoPlay extend it on demand. RDCLAK
+     * identifies curated, finite playlists that still need their later pages.
+     */
+    internal fun songContinuation(browseId: String, token: String?): String? {
+        val id = browseId.removePrefix("VL")
+        if (id.startsWith("RD") && !id.startsWith("RDCLAK")) return null
+        return token?.takeIf { it.isNotBlank() }
     }
 
     /**
@@ -994,7 +1006,7 @@ object YtMusicRepository {
             // shelf so a trailing "Suggested tracks" shelf never joins in.
             val shelf = InnertubeParser.parsePlaylistShelf(response)
             (shelf?.songs ?: InnertubeParser.collectSongsDeep(response)).forEach { out[it.videoId] = it }
-            val token = shelf?.continuation ?: InnertubeParser.continuationToken(response)
+            val token = songContinuation(browseId, shelf?.continuation ?: InnertubeParser.continuationToken(response))
             if (token == null || page++ >= MAX_PAGES) break
             response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
         }

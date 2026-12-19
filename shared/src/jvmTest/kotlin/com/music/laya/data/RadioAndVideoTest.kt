@@ -12,6 +12,16 @@ class RadioAndVideoTest {
     private val official = upload.copy(videoId = "official", videoType = "OMV")
 
     @Test
+    fun dynamicStationsStopWhileFinitePlaylistsContinue() {
+        for (id in listOf("RDAMVMseed", "VLRDAMVMseed", "RDMMseed", "VLRDTMAKmix")) {
+            assertNull(YtMusicRepository.songContinuation(id, "next"))
+        }
+        for (id in listOf("VLRDCLAKeditorial", "VLPL123", "VLLM", "MPREb456")) {
+            assertEquals("next", YtMusicRepository.songContinuation(id, "next"))
+        }
+    }
+
+    @Test
     fun earlierUploadsCannotHideTheOfficialVideoInTheNextQuery() = runBlocking {
         val queries = mutableListOf<String>()
         val translated = official.copy(artist = "V", durationText = "3:40")

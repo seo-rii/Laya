@@ -589,6 +589,18 @@ fun SettingsScreen(
                     badge = stringResource(Res.string.blocking).takeIf { wifiOnlyDownloads && metered == true },
                 )
             }
+            val automatic = host.autoDownloadLikes?.collectAsStateWithLifecycle()?.value
+            if (automatic != null) {
+                val automaticTitle = stringResource(Res.string.download_likes)
+                row(automaticTitle, "automatic", "likes", divided = false) {
+                    SettingsSubRow(
+                        title = automaticTitle,
+                        subtitle = stringResource(Res.string.download_likes_summary),
+                        checked = automatic,
+                        onCheckedChange = host::setAutoDownloadLikes,
+                    )
+                }
+            }
             val exportDownloadsTitle = stringResource(Res.string.export_compatible_downloads)
             row(exportDownloadsTitle, "music folder", divided = false, available = host.hasExportDownloads) {
                 SettingsSubRow(

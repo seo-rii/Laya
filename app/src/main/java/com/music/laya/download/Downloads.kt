@@ -177,7 +177,16 @@ object Downloads {
      *   one of many. Carried no further than [DownloadSession], which is the
      *   only thing that has to say *why* forty tracks are in the queue.
      */
+    private val automatic = mutableMapOf<String, Any>()
+
     fun enqueue(context: Context, song: Song, from: String? = null) {
+        enqueueIfIdle(context, song, from, null)
+    }
+
+    internal fun enqueueAutomatic(context: Context, song: Song, ticket: Any): Boolean =
+        enqueueIfIdle(context, song, null, ticket)
+
+    private fun enqueueIfIdle(context: Context, song: Song, from: String?, ticket: Any?): Boolean {
         val id = song.videoId
         // A copy straight out of the song cache spends no data, so the Wi-Fi
         // rule has nothing to say about it.
@@ -191,10 +200,15 @@ object Downloads {
                 DownloadSession.queued(song, from)
                 fail(id, WIFI_ONLY_REFUSAL)
             }
-            return
+            return false
         }
         synchronized(lock) {
-            if (id in pending || id in running) return
+            if (id in pending || id in running) {
+                // A manual tap takes ownership even if this transfer began automatically.
+                if (ticket == null) automatic.remove(id)
+                return false
+            }
+            if (ticket != null) automatic[id] = ticket
             pending[id] = song
         }
         _active.update { it + (id to DownloadState.Queued) }
@@ -208,9 +222,10 @@ object Downloads {
             // means the queue has nothing to drain it and would sit there
             // looking accepted forever.
             Log.w(TAG, "could not start the download service: ${it.message}")
-            synchronized(lock) { pending.remove(id) }
+            synchronized(lock) { pending.remove(id); automatic.remove(id) }
             fail(id, "Downloads can't start right now")
         }
+        return true
     }
 
     /**
@@ -248,8 +263,15 @@ object Downloads {
      * window finds no job to stop, but [onRunning] then finds the id it was
      * told to run is no longer wanted, and stops it on arrival.
      */
-    fun cancel(videoId: String) {
+    fun cancel(videoId: String) = cancelIfOwned(videoId, null)
+
+    internal fun cancelAutomatic(videoId: String, ticket: Any) = cancelIfOwned(videoId, ticket)
+
+    private fun cancelIfOwned(videoId: String, ticket: Any?) {
         val job = synchronized(lock) {
+            if (ticket != null && (automatic[videoId] !== ticket ||
+                    (_active.value[videoId] !is DownloadState.Queued && _active.value[videoId] !is DownloadState.Running))) return
+            automatic.remove(videoId)
             pending.remove(videoId)
             if (videoId !in running) return@synchronized null
             running.remove(videoId)
@@ -814,7 +836,7 @@ object Downloads {
 
     /** [videoId] is finished, one way or another, and no longer holds a worker. */
     internal fun onIdle(videoId: String) {
-        synchronized(lock) { running.remove(videoId) }
+        synchronized(lock) { running.remove(videoId); automatic.remove(videoId) }
     }
 
     /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */
@@ -829,7 +851,10 @@ object Downloads {
      * forever as already in flight.
      */
     internal fun onStopped() {
-        synchronized(lock) { running.clear() }
+        synchronized(lock) {
+            running.keys.forEach { automatic.remove(it) }
+            running.clear()
+        }
     }
 
     /**

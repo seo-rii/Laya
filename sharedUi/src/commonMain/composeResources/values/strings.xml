@@ -1147,4 +1147,6 @@
     <string name="folder_unavailable">Can’t open this folder any more. Choose it again.</string>
     <string name="stop_using_folder">Stop reading this folder</string>
     <string name="stop_using_folder_subtitle">Local Music goes back to Laya’s own folder</string>
+    <string name="download_likes">Automatically download liked songs</string>
+    <string name="download_likes_summary">Includes existing likes for this profile. Uses the download network setting above. Turning this off keeps saved files.</string>
 </resources>

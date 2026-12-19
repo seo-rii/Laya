@@ -64,6 +64,8 @@ interface SettingsHost {
     /** null hides the "system equaliser" row. */
     val openSystemEqualizer: (() -> Unit)? get() = null
     val hasDownloads: Boolean get() = false
+    val autoDownloadLikes: StateFlow<Boolean?>? get() = null
+    fun setAutoDownloadLikes(enabled: Boolean) {}
     /** false hides "Export compatible downloads". */
     val hasExportDownloads: Boolean get() = true
     /** Where "Export compatible downloads" puts them, shown under the switch while it is on. */

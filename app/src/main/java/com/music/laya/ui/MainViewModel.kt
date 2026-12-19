@@ -70,6 +70,7 @@ import com.music.laya.data.model.SearchHistoryEntity
 import com.music.laya.data.model.EntityType
 import com.music.laya.data.settings.SearchHistory
 import com.music.laya.download.Downloads
+import com.music.laya.download.LikedDownloads
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -781,9 +782,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (spotifyOnly) return
+        val owner = listenerKey()
         viewModelScope.launch {
             YtMusicRepository.rate(videoId, status).fold(
                 onSuccess = {
+                    if (owner != listenerKey()) return@fold
+                    LikedDownloads.likesChanged()
                     // Liked Music is now out of date either way.
                     libraryStale = true
                     if (status != LikeStatus.LIKE) dropFromLikedLists(videoId)
@@ -1723,6 +1727,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        viewModelScope.launch {
+            val listeners = combine(_signedIn, _activeAccountId, _activeProfileId) { signedIn, _, _ ->
+                if (signedIn) listenerKey() else null
+            }
+            LikedDownloads.observe(app, listeners) { if (_signedIn.value) listenerKey() else null }
+        }
         // The lyrics the player settled on, handed to the lock screen so both show the same.
         viewModelScope.launch {
             combine(_lyrics, _lyricsChecked) { lines, checked -> lines.takeIf { checked } to checked }

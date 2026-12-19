@@ -335,6 +335,11 @@
     <string name="download_quality_dialog_subtitle">For files kept on this device</string>
     <string name="download_quality_subtitle">%1$s per track, whatever the connection</string>
     <string name="download_wifi_only">Download over Wi-Fi only</string>
+    <string name="download_likes">Automatically download liked songs</string>
+    <string name="download_likes_summary">Includes existing likes for this profile. Uses the download network setting above. Turning this off keeps saved files.</string>
+    <string name="audio_cache_retention">Remove unused cached audio after</string>
+    <string name="audio_cache_retention_summary">Checks daily and when changed. Keeps downloads and the playing song.</string>
+    <string name="audio_cache_days">%1$d days</string>
     <string name="downloads">Downloads</string>
     <string name="enable">Enable</string>
     <string name="enable_high_performance_confirmation">Enable only if Laya's battery use is set to Unrestricted. Android can still limit the refresh rate when the device is hot or low on power.</string>
@@ -1147,9 +1152,4 @@
     <string name="folder_unavailable">Can’t open this folder any more. Choose it again.</string>
     <string name="stop_using_folder">Stop reading this folder</string>
     <string name="stop_using_folder_subtitle">Local Music goes back to Laya’s own folder</string>
-    <string name="download_likes">Automatically download liked songs</string>
-    <string name="download_likes_summary">Includes existing likes for this profile. Uses the download network setting above. Turning this off keeps saved files.</string>
-    <string name="audio_cache_retention">Remove unused cached audio after</string>
-    <string name="audio_cache_retention_summary">Checks daily and when changed. Keeps downloads and the playing song.</string>
-    <string name="audio_cache_days">%1$d days</string>
 </resources>

@@ -20,6 +20,7 @@ import com.music.laya.data.AppUpdateChecker
 import com.music.laya.data.LocalMediaRepository
 import com.music.laya.data.LikeState
 import com.music.laya.data.YtMusicRepository
+import com.music.laya.data.accountTrack
 import com.music.laya.data.model.SPOTIFY_PENDING_PREFIX
 import com.music.laya.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.laya.data.spotify.SpotifyImporter
@@ -1093,11 +1094,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         if (playlists.isEmpty() || !canWrite(playlists)) return
         viewModelScope.launch {
+            val matched = if (playlists.any { !it.isOnDevice && !it.isSpotify }) accountSongOrNull(song) else null
             val outcomes = playlists.map {
                 when {
                     it.isOnDevice -> addOnDevice(it, listOf(song))
                     it.isSpotify -> addSpotify(it, listOf(song))
-                    else -> addOne(it, song)
+                    matched == null -> AddOutcome.FAILED
+                    else -> addOne(it, matched)
                 }
             }
             onResult(
@@ -1146,6 +1149,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var failed = 0
             var unmatched = 0
             val unique = songs.distinctBy { it.videoId }
+            val matched = if (playlists.any { !it.isOnDevice && !it.isSpotify }) {
+                unique.mapNotNull { accountSongOrNull(it) }
+            } else emptyList()
             playlists.forEach { playlist ->
                 if (playlist.isOnDevice) {
                     val n = com.music.laya.data.spotify.LocalPlaylistStore.addSongs(playlist.playlistId, unique)
@@ -1162,8 +1168,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ?.songs as? UiState.Success)?.data
                 val known = (openSongs ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull())
                     ?.mapTo(HashSet()) { it.videoId }.orEmpty()
-                val missing = unique.filterNot { it.videoId in known }
-                alreadyThere += unique.size - missing.size
+                failed += unique.size - matched.size
+                val missing = matched.distinctBy { it.videoId }.filterNot { it.videoId in known }
+                alreadyThere += matched.size - missing.size
                 missing.chunked(50).forEach { chunk ->
                     YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
                         onSuccess = { returned ->
@@ -1177,6 +1184,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             onResult(added, alreadyThere, failed, unmatched)
         }
+    }
+
+    private suspend fun accountSongOrNull(song: Song): Song? = try {
+        accountTrack(song)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     private enum class AddOutcome { ADDED, ALREADY_THERE, FAILED, UNMATCHED }
@@ -1207,14 +1222,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun createPlaylist(title: String, privacy: PlaylistPrivacy, song: Song? = null) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
-        // YouTube can't hold a file off this device, so the playlist made for one is kept here.
-        if (song?.isDeviceFile == true) return createDevicePlaylist(name, listOf(song))
         if (!requireSignIn()) return
         viewModelScope.launch {
+            val matched = song?.let { accountSongOrNull(it) }
+            if (song != null && matched == null) {
+                Toast.makeText(getApplication<Application>(), text(R.string.no_results), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
             YtMusicRepository.createPlaylist(
                 title = name,
                 privacy = privacy,
-                videoIds = listOfNotNull(song?.videoId),
+                videoIds = listOfNotNull(matched?.videoId),
             ).fold(
                 onSuccess = { playlistId ->
                     // Nothing to look up for a playlist this account has just
@@ -1254,7 +1272,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // Lands on what was just made, as every platform does.
                     openDetail(created.browseId, created.title, created.subtitle, created.thumbnailUrl, BrowseType.PLAYLIST)
                 },
-                onFailure = {},
+                onFailure = {
+                    Toast.makeText(getApplication<Application>(), text(R.string.failed) + " · " + text(R.string.try_again), Toast.LENGTH_SHORT).show()
+                },
             )
         }
     }
@@ -1305,17 +1325,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // With no caller of its own to say where to go, lands on what was just made, as every platform does.
         val done = onResult ?: { browseId, made, _ -> if (browseId != null) openDetail(browseId, made, type = BrowseType.PLAYLIST) }
         viewModelScope.launch {
-            if (authStore.isSignedIn && songs.none { it.isDeviceFile }) {
-                val initialBatch = videoIds.take(50)
+            if (authStore.isSignedIn) {
+                val accountIds = if (songs.isEmpty()) videoIds else songs.map { song ->
+                    accountSongOrNull(song)?.videoId ?: run {
+                        Toast.makeText(getApplication<Application>(), text(R.string.no_results), Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                }.distinct()
+                val initialBatch = accountIds.take(50)
                 YtMusicRepository.createPlaylist(
                     title = name,
                     privacy = privacy,
                     videoIds = initialBatch,
                 ).fold(
                     onSuccess = { playlistId ->
-                        if (videoIds.size > 50) {
-                            videoIds.drop(50).chunked(50).forEach { chunk ->
-                                YtMusicRepository.addToPlaylist(playlistId, chunk)
+                        if (accountIds.size > 50) {
+                            accountIds.drop(50).chunked(50).forEach { chunk ->
+                                YtMusicRepository.addToPlaylist(playlistId, chunk).onFailure {
+                                    Toast.makeText(getApplication<Application>(), text(R.string.failed), Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
                         setPlaylistOwned("VL$playlistId", true)
@@ -1323,7 +1351,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val created = UserPlaylist(
                             playlistId = playlistId,
                             title = name,
-                            subtitle = "${videoIds.size} songs",
+                            subtitle = "${accountIds.size} songs",
                             thumbnailUrl = null,
                         )
                         _playlists.value = listOf(created) +
@@ -1384,7 +1412,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 },
-                onFailure = {},
+                onFailure = {
+                    Toast.makeText(getApplication<Application>(), text(R.string.failed) + " · " + text(R.string.try_again), Toast.LENGTH_SHORT).show()
+                },
             )
         }
     }

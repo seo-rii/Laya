@@ -987,11 +987,6 @@ private fun LayaApp(
         playlists + spotifyPlaylists.filter(SpotifyAccount::owns).map { it.asUserPlaylist() } +
             localPlaylists.map { it.asUserPlaylist() }
     }
-    // A file off this device can only go in a playlist kept on it.
-    fun playlistsFor(songs: List<Song>) =
-        if (songs.any { it.isDeviceFile }) pickerPlaylists.filter { it.isOnDevice } else pickerPlaylists
-
-
     // The Downloads page is a snapshot of the folder, taken when it was opened.
     // Saving a track or deleting one while it is on screen changes what belongs
     // on it — and now that the page groups by artist and album, a stale list is
@@ -1109,7 +1104,8 @@ private fun LayaApp(
             else -> context.getString(R.string.failed)
         }
         val noMatch = context.getString(R.string.spotify_no_match, unmatched).takeIf { unmatched > 0 }
-        showQueueNotice(listOfNotNull(outcome, noMatch).joinToString(" · "))
+        val partial = if (failed > 0 && added > 0) context.getString(R.string.failed) + " ($failed)" else null
+        showQueueNotice(listOfNotNull(outcome, partial, noMatch).joinToString(" · "))
     }
     val removeFromHistory: (List<Song>) -> Unit = { songs ->
         viewModel.removeFromHistory(songs) { removed ->
@@ -4646,8 +4642,9 @@ private fun LayaApp(
             // "Remove from this playlist" is only a sentence on a playlist
             // page the account can actually edit, and only for a row that
             // carries the per-entry id a removal is expressed in.
-            val editable = viewModel.editablePlaylist(detail?.browseId)
-                ?.takeIf { !fromPlayer && song.setVideoId != null }
+            val sourcePlaylist = if (fromPlayer) song.playbackSourceId else detail?.browseId
+            val editable = viewModel.editablePlaylist(sourcePlaylist)
+                ?.takeIf { song.setVideoId != null }
             // Asked of the cache's index off the main thread as the menu opens,
             // so "Remove from cache" is only offered for a track it holds.
             // Re-asked when the cache changes, which is what drops the row
@@ -4719,8 +4716,8 @@ private fun LayaApp(
                         songActions = null
                         viewModel.removeFromPlaylist(it.pageId, song)
                     }
-                } ?: detail?.browseId
-                    ?.takeIf { !fromPlayer && com.music.laya.data.spotify.LocalPlaylistStore.getPlaylist(it) != null }
+                } ?: sourcePlaylist
+                    ?.takeIf { com.music.laya.data.spotify.LocalPlaylistStore.getPlaylist(it) != null }
                     ?.let { id ->
                         {
                             songActions = null
@@ -4924,7 +4921,7 @@ private fun LayaApp(
                 containerColor = MaterialTheme.colorScheme.background,
             ) {
                 PlaylistPickerSheet(
-                    playlists = playlistsFor(songs),
+                    playlists = pickerPlaylists,
                     loading = playlistsLoading,
                     song = songs.singleOrNull(),
                     onAdd = { picked ->
@@ -4959,7 +4956,7 @@ private fun LayaApp(
                 containerColor = MaterialTheme.colorScheme.background,
             ) {
                 PlaylistPickerSheet(
-                    playlists = playlistsFor(listOfNotNull(target)),
+                    playlists = pickerPlaylists,
                     loading = playlistsLoading,
                     song = target,
                     startCreating = target == null,

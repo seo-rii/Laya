@@ -1,6 +1,7 @@
 package com.music.laya.ui.components
 
 import androidx.compose.foundation.Image
+import com.music.laya.data.libraryMatches
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -130,6 +131,8 @@ fun PlaylistPickerSheet(
     // By id rather than by value: the list is re-fetched under an open sheet,
     // and a refreshed row must stay ticked.
     var selected by remember { mutableStateOf(emptySet<String>()) }
+    var query by remember { mutableStateOf("") }
+    val matches = remember(playlists, query) { playlists.filter { libraryMatches(it.title, query) } }
 
     if (creating) {
         NewPlaylistForm(
@@ -160,6 +163,15 @@ fun PlaylistPickerSheet(
             label = stringResource(R.string.new_playlist),
             onClick = { creating = true },
         )
+
+        if (playlists.isNotEmpty()) {
+            androidx.compose.material3.OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                label = { Text(stringResource(R.string.search)) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 4.dp),
+            )
+            if (matches.isEmpty()) Text(stringResource(R.string.no_results), Modifier.padding(horizontal = 22.dp))
+        }
 
         when {
             // Only while there is nothing to show: re-fetching under a list
@@ -192,7 +204,7 @@ fun PlaylistPickerSheet(
                 // Capped so a long list can't push the sheet past the screen;
                 // it scrolls inside the sheet instead.
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items(playlists, key = { it.playlistId }) { playlist ->
+                    items(matches, key = { it.playlistId }) { playlist ->
                         val ticked = playlist.playlistId in selected
                         PlaylistRow(
                             playlist = playlist,

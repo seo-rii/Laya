@@ -14,6 +14,13 @@ class MiniPlayerGesturesTest {
     }
 
     @Test
+    fun pausingBeforeReleaseDiscardsBothFlickAndReversalVelocity() {
+        assertTrue(skipOnRelease(42f, 540f, 950f, idleMs = 16L))
+        assertFalse(skipOnRelease(42f, 540f, 950f, idleMs = 500L))
+        assertTrue(skipOnRelease(-90f, 320f, 800f, idleMs = 500L))
+    }
+
+    @Test
     fun longSwipeCommitsUnlessTheListenerFlicksBack() {
         assertTrue(skipOnRelease(90f, 320f, 0f))
         assertFalse(skipOnRelease(90f, 320f, -800f))

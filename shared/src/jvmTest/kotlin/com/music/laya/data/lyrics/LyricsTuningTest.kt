@@ -1,5 +1,7 @@
 package com.music.laya.data.lyrics
 
+import com.music.laya.data.settings.AppSettings
+import com.music.laya.data.settings.AppSettingsHost
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +36,20 @@ class LyricsTuningTest {
         reopened.setOffset(sheet(), 0)
         assertEquals(0, reopened.offset(sheet()))
         assertEquals(-600, reopened.offset(other))
+    }
+
+    @Test
+    fun globalShiftAndTrackCorrectionSurviveRestartIndependently() {
+        val settings = MapSettings()
+        AppSettings.init(settings, AppSettingsHost())
+        AppSettings.setLyricsOffsetMs(300)
+        AppSettings.lyricsTuning.setOffset(sheet(), -125)
+        AppSettings.init(settings, AppSettingsHost())
+        assertEquals(300, AppSettings.lyricsOffsetMs.value)
+        assertEquals(-125, AppSettings.lyricsTuning.offset(sheet()))
+        AppSettings.lyricsTuning.setOffset(sheet(), 0)
+        assertEquals(300, AppSettings.lyricsOffsetMs.value)
+        AppSettings.setLyricsOffsetMs(0)
     }
 
     @Test

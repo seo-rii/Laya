@@ -222,6 +222,23 @@ class PlayerSheetMotion(
         quiet?.invoke(true)
     }
 
+    /** Follow Android's back gesture without committing a close until the gesture finishes. */
+    fun previewBack(progress: Float) {
+        if (!shown() || closing || !laidOut) return
+        settle?.cancel()
+        held = travel() * progress.coerceIn(0f, 1f)
+    }
+
+    fun cancelBackPreview() {
+        if (!shown() || closing || !holding) return
+        val from = held
+        settle?.cancel()
+        settle = scope.launch {
+            slide(from = from, to = 0f)
+            held = Float.NaN
+        }
+    }
+
     /** From the sheet: whatever asked for it to hide, this is how it goes. */
     fun close() {
         if (!shown() || closing) return

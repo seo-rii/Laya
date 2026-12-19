@@ -217,4 +217,9 @@
     <string name="d_model_failed">Nie udało się pobrać. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="youtube_premium_audio">Dźwięk YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Dla kont YouTube Premium: strumieniuje dźwięk 256 kb/s. Na darmowym koncie zostaw wyłączone, inaczej utwory będą wolniej startować.</string>
+    <string name="d_display_scale">Skala interfejsu</string>
+    <string name="d_renderer">Silnik renderowania</string>
+    <string name="d_renderer_active">W użyciu</string>
+    <string name="d_renderer_restart">Uruchom ponownie Laya, aby zastosować zmianę</string>
+    <string name="d_renderer_software">Programowy</string>
 </resources>

@@ -7677,6 +7677,7 @@ private fun DesktopSettingsScreen(
             }
             if (section == DesktopSettingsSection.APPEARANCE) item {
                 SettingsGroup(DesktopStrings["appearance", "Appearance"]) {
+                    DesktopDisplayRows()
                     val reduceDynamicBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
                     SettingsToggle(
                         DesktopStrings["reduce_dynamic_blur", "Reduce dynamic blur"],
@@ -9730,6 +9731,64 @@ private fun DesktopHomeSettingsGroup() {
                 DesktopStrings.format("settings_home_restore_tiles", hidden.size, fallback = "Restore removed tiles (%1\$d)"),
                 "",
             ) { hidden.forEach { AppSettings.setHiddenFromDial(it, false) } }
+        }
+    }
+}
+
+@Composable
+private fun DesktopDisplayRows() {
+    val scale by DesktopDisplaySettings.scale.collectAsState()
+    val modifier = if (DesktopPlatform.isMac) "⌘" else "Ctrl+"
+    var scaleMenu by remember { mutableStateOf(false) }
+    Box {
+        SettingsRow(
+            Icons.Rounded.Tune,
+            DesktopStrings["d_display_scale", "Interface scale"],
+            "$scale%   ·   ${modifier}+   ${modifier}−   ${modifier}0",
+        ) { scaleMenu = true }
+        DropdownMenu(scaleMenu, onDismissRequest = { scaleMenu = false }) {
+            (DesktopScale.MIN..DesktopScale.MAX step DesktopScale.STEP).forEach { percent ->
+                DropdownMenuItem(
+                    text = { Text("$percent%") },
+                    trailingIcon = if (percent == scale) ({ Icon(LayaIcons.Check, null) }) else null,
+                    onClick = {
+                        scaleMenu = false
+                        DesktopDisplaySettings.setScale(percent.toFloat())
+                    },
+                )
+            }
+        }
+    }
+    val selected by DesktopDisplaySettings.selected.collectAsState()
+    val active by DesktopDisplaySettings.active.collectAsState()
+    val forcedBy = DesktopDisplaySettings.overrideSource
+    var rendererMenu by remember { mutableStateOf(false) }
+    fun label(option: DesktopRenderer) = when (option) {
+        DesktopRenderer.AUTO -> DesktopStrings["d_voice_search_language_auto", "Auto"]
+        DesktopRenderer.SOFTWARE -> DesktopStrings["d_renderer_software", "Software"]
+        else -> option.label
+    }
+    Box {
+        val current = DesktopStrings["d_renderer_active", "In use"]
+        val restart = DesktopStrings["d_renderer_restart", "Restart Laya to apply"]
+        SettingsRow(
+            Icons.Rounded.Brightness4,
+            DesktopStrings["d_renderer", "Rendering backend"],
+            "${forcedBy ?: label(selected)}   ·   $current $active",
+            status = if (selected != DesktopDisplaySettings.initialRenderer) restart to DesktopAccent else null,
+            onClick = if (forcedBy == null) ({ rendererMenu = true }) else null,
+        )
+        DropdownMenu(rendererMenu, onDismissRequest = { rendererMenu = false }) {
+            DesktopDisplaySettings.renderers.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(label(option)) },
+                    trailingIcon = if (option == selected) ({ Icon(LayaIcons.Check, null) }) else null,
+                    onClick = {
+                        DesktopDisplaySettings.select(option)
+                        rendererMenu = false
+                    },
+                )
+            }
         }
     }
 }

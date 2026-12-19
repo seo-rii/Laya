@@ -217,4 +217,9 @@
     <string name="d_model_failed">Не удалось загрузить. Проверьте подключение и повторите попытку.</string>
     <string name="youtube_premium_audio">Аудио YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Для аккаунтов YouTube Premium: потоковое аудио 256 кбит/с. На бесплатном аккаунте оставьте выключенным, иначе треки будут запускаться медленнее.</string>
+    <string name="d_display_scale">Масштаб интерфейса</string>
+    <string name="d_renderer">Движок отрисовки</string>
+    <string name="d_renderer_active">Используется</string>
+    <string name="d_renderer_restart">Перезапустите Laya, чтобы применить изменение</string>
+    <string name="d_renderer_software">Программный</string>
 </resources>

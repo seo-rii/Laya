@@ -213,4 +213,9 @@
     <string name="d_model_failed">No se pudo descargar. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="youtube_premium_audio">Audio de YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Para cuentas de YouTube Premium: reproduce audio a 256 kbps. Déjalo desactivado en una cuenta gratuita o las canciones tardarán más en empezar.</string>
+    <string name="d_display_scale">Escala de la interfaz</string>
+    <string name="d_renderer">Motor de renderizado</string>
+    <string name="d_renderer_active">En uso</string>
+    <string name="d_renderer_restart">Reinicia Laya para aplicar el cambio</string>
+    <string name="d_renderer_software">Por software</string>
 </resources>

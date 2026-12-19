@@ -213,4 +213,9 @@
     <string name="d_model_failed">Échec du téléchargement. Vérifiez votre connexion et réessayez.</string>
     <string name="youtube_premium_audio">Audio YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Pour les comptes YouTube Premium : diffuse l\'audio en 256 kbit/s. Laissez désactivé avec un compte gratuit, sinon les titres démarrent plus lentement.</string>
+    <string name="d_display_scale">Échelle de l’interface</string>
+    <string name="d_renderer">Moteur de rendu</string>
+    <string name="d_renderer_active">Actif</string>
+    <string name="d_renderer_restart">Redémarrez Laya pour appliquer la modification</string>
+    <string name="d_renderer_software">Logiciel</string>
 </resources>

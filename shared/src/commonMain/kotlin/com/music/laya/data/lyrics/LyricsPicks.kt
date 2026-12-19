@@ -6,7 +6,7 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import okio.FileSystem
 import okio.Path
@@ -54,12 +54,13 @@ object LyricsPicks {
             picks[videoId] = source
             while (picks.size > MAX_PICKS) picks.remove(picks.keys.first())
         }
-        version.update { it + 1 }
-        val path = file ?: return
+        val revision = version.updateAndGet { it + 1 }
+        val path = synchronized(lock) { file } ?: return
         writes.launch {
             synchronized(lock) {
-                // Taken here, not at the pick: writes can run out of order, and each one writing the newest
-                // state means a late one never puts back an older.
+                // An earlier queued writer could otherwise replace a freshly reloaded file
+                // with a second copy of the last selection.
+                if (version.value != revision || file != path) return@synchronized
                 val snapshot = picks.entries.joinToString("\n") { "${it.key}\t${it.value.name}" }
                 runCatching {
                     fs.createDirectories(path.parent!!)

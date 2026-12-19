@@ -31,6 +31,19 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.painterResource
 
 fun main() {
+    val owner = try {
+        DesktopSingleInstance.acquire(desktopConfigDirectory().resolve("instance")) {
+            java.awt.EventQueue.invokeLater { DesktopWindowVisibility.show() }
+        } ?: return
+    } catch (error: java.io.IOException) {
+        // A read-only configuration directory should not prevent the player from opening.
+        DesktopTrackLog.log("Single-instance mode unavailable: ${error.message}")
+        null
+    }
+    owner.use { launchDesktop() }
+}
+
+private fun launchDesktop() {
     // Before any WebView exists, so the sign-in window can start over with an empty jar.
     DesktopWebCookies.install()
     DesktopLossless.install()
@@ -221,12 +234,14 @@ private const val MIN_WINDOW_HEIGHT_DP = 400.0
 /** Desktop's own key for [AiSongs.hide], which the phone keeps in AppSettings. */
 internal const val KEY_HIDE_AI_SONGS = "hide_ai_songs"
 
+private fun desktopConfigDirectory(): java.nio.file.Path = java.nio.file.Path.of(
+    System.getenv("XDG_CONFIG_HOME")?.takeIf(String::isNotBlank) ?: "${System.getProperty("user.home")}/.config",
+    "laya",
+)
+
 /** The shared settings, kept in `~/.config/laya/app-settings.properties` and written on each change. */
 private fun desktopAppSettingsStore(): com.russhwolf.settings.Settings {
-    val dir = java.nio.file.Path.of(
-        System.getenv("XDG_CONFIG_HOME")?.takeIf(String::isNotBlank) ?: "${System.getProperty("user.home")}/.config",
-        "laya",
-    )
+    val dir = desktopConfigDirectory()
     val file = dir.resolve("app-settings.properties")
     val properties = java.util.Properties()
     runCatching { java.nio.file.Files.newInputStream(file).use(properties::load) }

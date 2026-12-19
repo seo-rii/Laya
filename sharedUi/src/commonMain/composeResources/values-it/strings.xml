@@ -1145,4 +1145,6 @@
     <string name="folder_unavailable">Impossibile aprire questa cartella. Sceglila di nuovo.</string>
     <string name="stop_using_folder">Smetti di leggere questa cartella</string>
     <string name="stop_using_folder_subtitle">Musica locale torna alla sola cartella di Laya</string>
+    <string name="lyrics_this_track">Questo brano</string>
+    <string name="lyrics_all_tracks">Tutti i brani</string>
 </resources>

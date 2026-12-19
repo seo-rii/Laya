@@ -1145,4 +1145,6 @@
     <string name="folder_unavailable">Impossible d’ouvrir ce dossier. Choisissez-le à nouveau.</string>
     <string name="stop_using_folder">Ne plus lire ce dossier</string>
     <string name="stop_using_folder_subtitle">Musique locale revient au seul dossier de Laya</string>
+    <string name="lyrics_this_track">Ce titre</string>
+    <string name="lyrics_all_tracks">Tous les titres</string>
 </resources>

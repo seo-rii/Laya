@@ -1147,4 +1147,6 @@
     <string name="folder_unavailable">Can’t open this folder any more. Choose it again.</string>
     <string name="stop_using_folder">Stop reading this folder</string>
     <string name="stop_using_folder_subtitle">Local Music goes back to Laya’s own folder</string>
+    <string name="lyrics_this_track">This track</string>
+    <string name="lyrics_all_tracks">All tracks</string>
 </resources>

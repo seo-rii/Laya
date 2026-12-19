@@ -1,5 +1,8 @@
 package com.music.laya.desktop
 
+import com.music.laya.data.lyrics.LyricTimeline
+import com.music.laya.data.settings.AppSettings
+
 import com.music.laya.data.rows
 import com.music.laya.data.SongInfoField
 import androidx.compose.runtime.LaunchedEffect
@@ -201,10 +204,10 @@ internal fun DesktopSongMenuFor(
     onSearchLyrics: ((title: String, artist: String) -> Unit)? = null,
     /**
      * The player's current lyrics offset and the means to change it. Passing a
-     * setter adds a "Lyrics offset" row that opens a stepper; the offset shifts
-     * every synced lyric against the clock and, on desktop, resets to zero for a
-     * new track. Null on a menu raised from a list, which has no player to nudge.
+     * setter opens the global stepper and, for a timed sheet, a separate
+     * correction for this track and provider. List menus omit the setter.
      */
+    lyricsTimeline: LyricTimeline? = null,
     lyricsOffsetMs: Int = 0,
     onSetLyricsOffset: ((Int) -> Unit)? = null,
 ) {
@@ -266,6 +269,7 @@ internal fun DesktopSongMenuFor(
         lyricsProviders = lyricsProviders,
         onSelectLyricsProvider = onSelectLyricsProvider,
         onSearchLyrics = onSearchLyrics,
+        lyricsTimeline = lyricsTimeline,
         lyricsOffsetMs = lyricsOffsetMs,
         onSetLyricsOffset = onSetLyricsOffset,
         onDismiss = close,
@@ -315,6 +319,7 @@ internal fun DesktopSongMenu(
     /** Manual title+artist lookup across the enabled providers; null hides the search box. */
     onSearchLyrics: ((title: String, artist: String) -> Unit)? = null,
     /** The player's lyrics offset and its setter; a null setter hides the "Lyrics offset" row. */
+    lyricsTimeline: LyricTimeline? = null,
     lyricsOffsetMs: Int = 0,
     onSetLyricsOffset: ((Int) -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -323,6 +328,11 @@ internal fun DesktopSongMenu(
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingLyricsProvider by remember { mutableStateOf(false) }
     var pickingLyricsOffset by remember { mutableStateOf(false) }
+    val correction = if (lyricsTimeline != null) {
+        val tuning = AppSettings.lyricsTuning
+        val revision by tuning.revision.collectAsState()
+        remember(lyricsTimeline, revision) { tuning.offset(lyricsTimeline) }
+    } else 0
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE
     // A local file or a finished download has no YouTube identity behind it to rate, queue into a
@@ -377,6 +387,21 @@ internal fun DesktopSongMenu(
         if (pickingLyricsOffset && onSetLyricsOffset != null) {
             DesktopMenuHeader(DesktopStrings["d_lyrics_offset", "Lyrics offset"]) { pickingLyricsOffset = false }
             DesktopMenuDivider()
+            if (lyricsTimeline != null) {
+                val source = lyricsProviders.firstOrNull { it.current }?.label
+                Text(
+                    listOfNotNull(DesktopStrings["lyrics_this_track", "This track"], source).joinToString(" · "),
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    color = DesktopSecondary,
+                )
+                DesktopLyricsOffsetControl(correction) { AppSettings.lyricsTuning.setOffset(lyricsTimeline, it) }
+                DesktopMenuDivider()
+            }
+            Text(
+                DesktopStrings["lyrics_all_tracks", "All tracks"],
+                modifier = Modifier.padding(horizontal = 12.dp),
+                color = DesktopSecondary,
+            )
             DesktopLyricsOffsetControl(lyricsOffsetMs) { onSetLyricsOffset(it) }
             return@DesktopMenuSurface
         }
@@ -530,7 +555,7 @@ internal fun DesktopSongMenu(
                 DesktopMenuRow(
                     icon = Icons.Rounded.Tune,
                     label = DesktopStrings["d_lyrics_offset", "Lyrics offset"],
-                    value = if (lyricsOffsetMs != 0) formatLyricsOffset(lyricsOffsetMs) else "",
+                    value = if (lyricsOffsetMs + correction != 0) formatLyricsOffset(lyricsOffsetMs + correction) else "",
                 ) { pickingLyricsOffset = true }
             }
         }

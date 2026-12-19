@@ -1132,4 +1132,6 @@
     <string name="folder_unavailable">Không thể mở thư mục này nữa. Hãy chọn lại.</string>
     <string name="stop_using_folder">Ngừng đọc thư mục này</string>
     <string name="stop_using_folder_subtitle">Nhạc trên thiết bị chỉ đọc lại thư mục của Laya</string>
+    <string name="lyrics_this_track">Bài này</string>
+    <string name="lyrics_all_tracks">Tất cả bài hát</string>
 </resources>

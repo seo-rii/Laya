@@ -1145,4 +1145,6 @@
     <string name="folder_unavailable">यह फ़ोल्डर अब नहीं खुल सकता। इसे फिर से चुनें।</string>
     <string name="stop_using_folder">यह फ़ोल्डर पढ़ना बंद करें</string>
     <string name="stop_using_folder_subtitle">लोकल संगीत फिर से केवल Laya का फ़ोल्डर पढ़ेगा</string>
+    <string name="lyrics_this_track">यह गाना</string>
+    <string name="lyrics_all_tracks">सभी गाने</string>
 </resources>

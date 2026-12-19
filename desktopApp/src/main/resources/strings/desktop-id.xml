@@ -211,4 +211,6 @@
     <string name="d_model_failed">Gagal mengunduh. Periksa koneksi Anda dan coba lagi.</string>
     <string name="youtube_premium_audio">Audio YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Untuk akun YouTube Premium: streaming audio 256 kbps. Biarkan mati untuk akun gratis, atau lagu akan mulai lebih lambat.</string>
+    <string name="lyrics_this_track">Lagu ini</string>
+    <string name="lyrics_all_tracks">Semua lagu</string>
 </resources>

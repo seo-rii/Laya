@@ -1145,4 +1145,6 @@
     <string name="folder_unavailable">Bu klasör artık açılamıyor. Yeniden seçin.</string>
     <string name="stop_using_folder">Bu klasörü okumayı bırak</string>
     <string name="stop_using_folder_subtitle">Yerel Müzik yalnızca Laya’nın kendi klasörüne döner</string>
+    <string name="lyrics_this_track">Bu parça</string>
+    <string name="lyrics_all_tracks">Tüm parçalar</string>
 </resources>

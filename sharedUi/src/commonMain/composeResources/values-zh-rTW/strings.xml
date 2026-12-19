@@ -1132,4 +1132,6 @@
     <string name="folder_unavailable">無法再開啟此資料夾。請重新選擇。</string>
     <string name="stop_using_folder">停止讀取此資料夾</string>
     <string name="stop_using_folder_subtitle">本地音樂將只讀取 Laya 自己的資料夾</string>
+    <string name="lyrics_this_track">這首歌</string>
+    <string name="lyrics_all_tracks">所有歌曲</string>
 </resources>

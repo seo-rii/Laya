@@ -1132,4 +1132,6 @@
     <string name="folder_unavailable">เปิดโฟลเดอร์นี้ไม่ได้แล้ว โปรดเลือกใหม่</string>
     <string name="stop_using_folder">หยุดอ่านโฟลเดอร์นี้</string>
     <string name="stop_using_folder_subtitle">เพลงในเครื่องกลับไปใช้เฉพาะโฟลเดอร์ของ Laya</string>
+    <string name="lyrics_this_track">เพลงนี้</string>
+    <string name="lyrics_all_tracks">ทุกเพลง</string>
 </resources>

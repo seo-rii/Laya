@@ -1163,4 +1163,6 @@
     <string name="folder_unavailable">Эту папку больше нельзя открыть. Выберите её снова.</string>
     <string name="stop_using_folder">Не читать эту папку</string>
     <string name="stop_using_folder_subtitle">«Локальная музыка» снова читает только папку Laya</string>
+    <string name="lyrics_this_track">Этот трек</string>
+    <string name="lyrics_all_tracks">Все треки</string>
 </resources>

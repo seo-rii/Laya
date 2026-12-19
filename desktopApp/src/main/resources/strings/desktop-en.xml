@@ -213,4 +213,6 @@
     <string name="d_model_downloading">Downloading… %1$d%%</string>
     <string name="d_model_ready">Downloaded · %1$d MB on this device</string>
     <string name="d_model_failed">Download failed. Check your connection and try again.</string>
+    <string name="lyrics_this_track">This track</string>
+    <string name="lyrics_all_tracks">All tracks</string>
 </resources>

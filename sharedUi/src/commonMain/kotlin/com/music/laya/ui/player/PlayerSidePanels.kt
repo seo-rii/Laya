@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.laya.data.lyrics.LyricLine
+import com.music.laya.data.lyrics.LyricTimeline
 import com.music.laya.data.lyrics.LyricsSource
 import com.music.laya.data.model.Song
 import com.music.laya.playback.PlaybackPosition
@@ -48,10 +49,12 @@ fun LyricsSidePanel(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
-    val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
-    val lyricsPlayhead = rememberLyricPlayhead(position)
+    val timeline = remember(song.videoId, lyricsSource, lyrics) {
+        LyricTimeline.from(song.videoId, lyricsSource, lyrics)
+    }
+    val lyricsPlayhead = rememberLyricPlayhead(position, timeline)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
-        onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
+        onSeek(lyricsPlayhead.seekTarget(lineTimeMs))
     }
     val lyricsLoadingLines = stringArrayResource(Res.array.lyrics_loading_lines)
     val lyricsLoadingText = remember(song.videoId, lyricsLoadingLines) {

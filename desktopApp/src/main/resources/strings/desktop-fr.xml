@@ -213,4 +213,6 @@
     <string name="d_model_failed">Échec du téléchargement. Vérifiez votre connexion et réessayez.</string>
     <string name="youtube_premium_audio">Audio YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Pour les comptes YouTube Premium : diffuse l\'audio en 256 kbit/s. Laissez désactivé avec un compte gratuit, sinon les titres démarrent plus lentement.</string>
+    <string name="lyrics_this_track">Ce titre</string>
+    <string name="lyrics_all_tracks">Tous les titres</string>
 </resources>

@@ -211,4 +211,6 @@
     <string name="d_model_failed">ดาวน์โหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
     <string name="youtube_premium_audio">เสียง YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">สำหรับบัญชี YouTube Premium: สตรีมเสียง 256 kbps ปิดไว้หากใช้บัญชีฟรี ไม่เช่นนั้นเพลงจะเริ่มเล่นช้าลง</string>
+    <string name="lyrics_this_track">เพลงนี้</string>
+    <string name="lyrics_all_tracks">ทุกเพลง</string>
 </resources>

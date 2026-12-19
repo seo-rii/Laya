@@ -1132,4 +1132,6 @@
     <string name="folder_unavailable">このフォルダを開けなくなりました。もう一度選択してください。</string>
     <string name="stop_using_folder">このフォルダの読み込みをやめる</string>
     <string name="stop_using_folder_subtitle">ローカルの音楽はLaya自身のフォルダだけに戻ります</string>
+    <string name="lyrics_this_track">この曲</string>
+    <string name="lyrics_all_tracks">すべての曲</string>
 </resources>

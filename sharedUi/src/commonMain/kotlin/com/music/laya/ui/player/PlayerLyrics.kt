@@ -154,6 +154,8 @@ import com.music.laya.data.lyrics.isGeniusSectionHeader
 import com.music.laya.data.lyrics.GrowingWord
 import com.music.laya.data.lyrics.LyricAlignment
 import com.music.laya.data.lyrics.LyricLine
+import com.music.laya.data.lyrics.LyricTimeline
+import com.music.laya.data.settings.AppSettings
 import com.music.laya.data.lyrics.LyricsSource
 import com.music.laya.data.lyrics.translationLanguageName
 import com.music.laya.ui.haptics.Haptic
@@ -676,6 +678,8 @@ internal class LyricPlayhead(
 ) {
     val positionMs: Long get() = adjustedLyricsPosition(position.positionMs, offsetMs.value)
 
+    fun seekTarget(lineTimeMs: Long): Long = adjustedLyricsSeekTarget(lineTimeMs, offsetMs.value)
+
     val sampledAtNanos: Long get() = position.sampledAtNanos
 
     /**
@@ -688,8 +692,12 @@ internal class LyricPlayhead(
 }
 
 @Composable
-internal fun rememberLyricPlayhead(position: PlaybackPosition): LyricPlayhead {
-    val offset = PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+internal fun rememberLyricPlayhead(position: PlaybackPosition, timeline: LyricTimeline? = null): LyricPlayhead {
+    val global by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val tuning = AppSettings.lyricsTuning
+    val revision by tuning.revision.collectAsStateWithLifecycle()
+    val correction = remember(timeline, revision) { tuning.offset(timeline) }
+    val offset = rememberUpdatedState(global + correction)
     return remember(position, offset) { LyricPlayhead(position, offset) }
 }
 

@@ -1145,4 +1145,6 @@
     <string name="folder_unavailable">Não é mais possível abrir esta pasta. Escolha-a de novo.</string>
     <string name="stop_using_folder">Parar de ler esta pasta</string>
     <string name="stop_using_folder_subtitle">Música local volta a usar só a pasta do Laya</string>
+    <string name="lyrics_this_track">Esta música</string>
+    <string name="lyrics_all_tracks">Todas as músicas</string>
 </resources>

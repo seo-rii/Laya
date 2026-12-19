@@ -1139,4 +1139,6 @@
     <string name="folder_unavailable">এই ফোল্ডারটি আর খোলা যাচ্ছে না। আবার বেছে নিন।</string>
     <string name="stop_using_folder">এই ফোল্ডার পড়া বন্ধ করুন</string>
     <string name="stop_using_folder_subtitle">লোকাল মিউজিক আবার শুধু Laya-র নিজের ফোল্ডার পড়বে</string>
+    <string name="lyrics_this_track">এই গান</string>
+    <string name="lyrics_all_tracks">সব গান</string>
 </resources>

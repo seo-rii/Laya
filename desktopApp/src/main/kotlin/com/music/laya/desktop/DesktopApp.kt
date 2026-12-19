@@ -2908,11 +2908,11 @@ fun LayaDesktopApp() {
 
     /** The typeahead, one request behind the keystrokes rather than one per. */
     LaunchedEffect(query, searchTyping, searchAddons) {
-        if (!searchTyping || searchAddons || query.isBlank()) {
+        val q = query
+        if (!searchTyping || searchAddons || q.isBlank()) {
             searchSuggestions = emptyList()
             return@LaunchedEffect
         }
-        val q = query
         delay(SUGGESTION_DEBOUNCE_MS)
         val suggestions = DesktopSearchClient.searchSuggestions(q)
         if (isActive && q == query && searchTyping && !searchAddons) {
@@ -2923,11 +2923,11 @@ fun LayaDesktopApp() {
     // Its own pass, on its own delay: a search costs far more than a completion, so it waits for a
     // longer pause in the typing rather than riding the same one.
     LaunchedEffect(query, searchTyping, searchAddons) {
-        if (!searchTyping || searchAddons || query.isBlank()) {
+        val q = query
+        if (!searchTyping || searchAddons || q.isBlank()) {
             searchTypeahead = emptyList()
             return@LaunchedEffect
         }
-        val q = query
         delay(TYPEAHEAD_MEDIA_DEBOUNCE_MS)
         val media = DesktopSearchClient.searchTypeahead(q)
         if (isActive && q == query && searchTyping && !searchAddons) {

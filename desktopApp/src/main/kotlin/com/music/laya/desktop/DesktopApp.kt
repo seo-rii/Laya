@@ -628,7 +628,7 @@ fun LayaDesktopApp() {
     // The Addons tab: every enabled addon's and Tidal/Qobuz catalogue's rows instead of YouTube's.
     var searchAddons by remember { mutableStateOf(false) }
     var addonResults by remember { mutableStateOf<UiState<List<Song>>?>(null) }
-    var addonSearchJob by remember { mutableStateOf<Job?>(null) }
+    val searchRequests = remember(scope) { DesktopSearchRequests(scope) }
     val addonSearchHistory by DesktopAddonSearchHistory.recent.collectAsState()
     var homeState by remember { mutableStateOf<UiState<List<HomeShelf>>>(UiState.Loading) }
     // The home feed is paged: `FEmusic_home` answers with a couple of shelves and a token, and
@@ -2818,15 +2818,18 @@ fun LayaDesktopApp() {
 
     /** Typing, from the page's field or the sidebar's: the typeahead follows, and an empty field goes back to recents. */
     fun editQuery(text: String) {
-        query = text
-        searchTyping = true
-        if (text.isBlank()) {
+        if (text != query) {
+            searchRequests.cancel()
+            searchLoading = false
+            searchTypeahead = emptyList()
+            searchSuggestions = emptyList()
             searchCommitted = false
             searchRows = emptyList()
             searchError = null
-            addonSearchJob?.cancel()
             addonResults = null
         }
+        query = text
+        searchTyping = true
     }
 
     /** Asks every addon and lossless catalogue at once — see [DesktopSourceRegistry.searchAddons]. */
@@ -2837,8 +2840,9 @@ fun LayaDesktopApp() {
         searchTyping = false
         searchSuggestions = emptyList()
         searchScrollReset++
-        addonSearchJob?.cancel()
+        searchLoading = false
         if (!DesktopSourceRegistry.hasAddonSearch()) {
+            searchRequests.cancel()
             addonResults = UiState.Error(
                 DesktopStrings["search_addons_none", "No addons are enabled. Add one in Settings → Sources."],
             )
@@ -2846,15 +2850,16 @@ fun LayaDesktopApp() {
         }
         DesktopAddonSearchHistory.record(q)
         addonResults = UiState.Loading
-        addonSearchJob = scope.launch {
-            addonResults = runCatching { DesktopSourceRegistry.searchAddons(q) }
-                .fold({ UiState.Success(it) }, { UiState.Error(it.message ?: "Search failed") })
+        searchRequests.submit(q, null, { Result.success(DesktopSourceRegistry.searchAddons(q)) }) { result ->
+            addonResults = result.fold({ UiState.Success(it) }, { UiState.Error(it.message ?: "Search failed") })
         }
     }
 
     fun search() {
         if (searchAddons) return searchAddonSources()
-        if (query.isBlank() || searchLoading) return
+        val q = query.trim()
+        val filter = searchFilter
+        if (q.isEmpty()) return
         // An artist or album opened from the last results is left for the new ones; back returns to it.
         if (!onSearchPage()) selectDestination(DesktopDestination.SEARCH)
         searchTyping = false
@@ -2873,57 +2878,53 @@ fun LayaDesktopApp() {
         searchScrollReset++
         searchLoading = true
         searchError = null
-        scope.launch {
-            try {
-                DesktopMusicSources.search(query, searchFilter).fold(
-                    onSuccess = { rows ->
-                        searchRows = rows
-                        if (typedHit == null) {
-                            rows.firstNotNullOfOrNull { row ->
-                                when (row) {
-                                    is SearchResult.TopTrack -> row.song
-                                    is SearchResult.Track -> row.song
-                                    else -> null
-                                }
-                            }?.let(::recordSongSearch)
-                        }
-                    },
-                    onFailure = { searchError = it.message ?: "Search failed" },
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Throwable) {
-                searchError = failure.message ?: "Search failed"
-            } finally {
-                // OBS and other desktop capture tools can briefly interrupt focus/coroutines.
-                searchLoading = false
-            }
+        searchRequests.submit(q, filter, { DesktopMusicSources.search(q, filter) }) { result ->
+            searchLoading = false
+            result.fold(
+                onSuccess = { rows ->
+                    searchRows = rows
+                    if (typedHit == null) {
+                        rows.firstNotNullOfOrNull { row ->
+                            when (row) {
+                                is SearchResult.TopTrack -> row.song
+                                is SearchResult.Track -> row.song
+                                else -> null
+                            }
+                        }?.let(::recordSongSearch)
+                    }
+                },
+                onFailure = { searchError = it.message ?: "Search failed" },
+            )
         }
     }
 
     /** The typeahead, one request behind the keystrokes rather than one per. */
-    LaunchedEffect(query, searchTyping) {
-        if (!searchTyping || query.isBlank()) {
+    LaunchedEffect(query, searchTyping, searchAddons) {
+        if (!searchTyping || searchAddons || query.isBlank()) {
             searchSuggestions = emptyList()
             return@LaunchedEffect
         }
+        val q = query
         delay(SUGGESTION_DEBOUNCE_MS)
-        DesktopSearchClient.searchSuggestions(query)
-            .onSuccess { if (searchTyping) searchSuggestions = it }
-            .onFailure { searchSuggestions = emptyList() }
+        val suggestions = DesktopSearchClient.searchSuggestions(q)
+        if (isActive && q == query && searchTyping && !searchAddons) {
+            searchSuggestions = suggestions.getOrDefault(emptyList())
+        }
     }
 
     // Its own pass, on its own delay: a search costs far more than a completion, so it waits for a
     // longer pause in the typing rather than riding the same one.
-    LaunchedEffect(query, searchTyping) {
-        if (!searchTyping || query.isBlank()) {
+    LaunchedEffect(query, searchTyping, searchAddons) {
+        if (!searchTyping || searchAddons || query.isBlank()) {
             searchTypeahead = emptyList()
             return@LaunchedEffect
         }
+        val q = query
         delay(TYPEAHEAD_MEDIA_DEBOUNCE_MS)
-        DesktopSearchClient.searchTypeahead(query)
-            .onSuccess { if (searchTyping) searchTypeahead = it.take(TYPEAHEAD_MEDIA_LIMIT) }
-            .onFailure { searchTypeahead = emptyList() }
+        val media = DesktopSearchClient.searchTypeahead(q)
+        if (isActive && q == query && searchTyping && !searchAddons) {
+            searchTypeahead = media.getOrDefault(emptyList()).take(TYPEAHEAD_MEDIA_LIMIT)
+        }
     }
 
     fun runSearch(term: String) {

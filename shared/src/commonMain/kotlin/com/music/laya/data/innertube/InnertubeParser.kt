@@ -6,6 +6,8 @@ import com.music.laya.data.model.AccountChannel
 import com.music.laya.data.model.ArtistNameIndex
 import com.music.laya.data.model.ArtistPage
 import com.music.laya.data.model.ArtistRef
+import com.music.laya.data.model.albumFamily
+import com.music.laya.data.model.releaseInfo
 import com.music.laya.data.model.completeArtistCredits
 import com.music.laya.data.model.BrowseItem
 import com.music.laya.data.model.BrowseType
@@ -394,7 +396,7 @@ object InnertubeParser {
                     ?: header.o("navigationEndpoint").o("browseEndpoint")
                 val moreBrowseId = moreEndpoint.s("browseId")
                 val moreParams = moreEndpoint.s("params")
-                if (title.isNotBlank() && items.isNotEmpty()) {
+                if (title.isNotBlank() && (items.isNotEmpty() || moreBrowseId?.startsWith("MPAD") == true)) {
                     shelves += HomeShelf(
                         title = title,
                         items = items,
@@ -651,6 +653,58 @@ object InnertubeParser {
         }
         return LibraryItemPage(out.values.toList(), continuationToken(root))
     }
+
+    /** Only the release grid and its continuation belong to the artist's catalogue. */
+    internal fun parseDiscographyPage(root: JsonObject): LibraryItemPage {
+        val page = root.o("continuationContents").o("gridContinuation")
+            ?: root.o("continuationContents").o("musicShelfContinuation")
+            ?: collectRenderers(root, "appendContinuationItemsAction").firstOrNull()
+            ?: collectRenderers(root, "appendContinuationItemsCommand").firstOrNull()
+            ?: collectRenderers(root, "gridRenderer").firstOrNull()
+            ?: collectRenderers(root, "musicShelfRenderer").firstOrNull()
+            ?: return LibraryItemPage(emptyList(), null)
+        val rows = page.a("items") ?: page.a("contents") ?: page.a("continuationItems")
+        val albums = rows.orEmpty().mapNotNull { row ->
+            parseTwoRowItem(row.o("musicTwoRowItemRenderer"))
+                ?: row.o("musicResponsiveListItemRenderer")?.let { renderer ->
+                    val entry = parseBrowseItem(renderer) ?: return@let null
+                    ShelfItem(
+                        entry.title, entry.subtitle, entry.thumbnailUrl, null, entry.browseId,
+                        artistId = releaseArtistId(renderer),
+                        release = renderer.releaseMetadata(entry.title, entry.subtitle),
+                    )
+                }
+        }.filter { it.browseId?.startsWith("MPRE") == true }
+        return LibraryItemPage(albums, continuationToken(page)?.takeIf { it.isNotBlank() })
+    }
+
+    /** Ignore recommendations on album pages, even when they use the same carousel layout. */
+    internal fun parseAlbumVersions(root: JsonObject, browseId: String): HomeShelf? {
+        val title = parseBrowseHeader(root)?.title?.let(::albumFamily)
+        val artistId = pageCredit(root).artistId
+        val versions = linkedMapOf<String, ShelfItem>()
+        var label: String? = null
+        for (carousel in collectRenderers(root, "musicCarouselShelfRenderer")) {
+            val heading = carousel.o("header").o("musicCarouselShelfBasicHeaderRenderer").o("title").runs()
+            val versionShelf = heading.lowercase() in VERSION_HEADINGS
+            for (row in carousel.a("contents").orEmpty()) {
+                val item = parseTwoRowItem(row.o("musicTwoRowItemRenderer")) ?: continue
+                val id = item.browseId ?: continue
+                if (!id.startsWith("MPRE") || id == browseId) continue
+                if (artistId != null && item.artistId != null && item.artistId != artistId) continue
+                if (!versionShelf && (title.isNullOrBlank() || albumFamily(item.title) != title)) continue
+                if (versionShelf) label = heading
+                versions.getOrPut(id) { item }
+            }
+        }
+        if (versions.isEmpty()) return null
+        return HomeShelf(label ?: "Other versions", versions.values.sortedByDescending { it.release?.date })
+    }
+
+    private val VERSION_HEADINGS = setOf(
+        "other versions", "other editions", "다른 버전", "その他のバージョン", "其他版本",
+        "другие версии", "otras versiones", "autres versions", "andere versionen",
+    )
 
     /**
      * Token for the next page of a paged response, or null once it has run out.
@@ -1502,12 +1556,25 @@ object InnertubeParser {
             thumbnailUrl = thumbnails.best(),
             videoId = videoId,
             browseId = resolvedBrowseId,
-            artistId = renderer.o("menu").o("menuRenderer").a("items")?.firstNotNullOfOrNull {
-                it.o("menuNavigationItemRenderer").o("navigationEndpoint").o("browseEndpoint").s("browseId")
-                    ?.takeIf { id -> id.startsWith("UC") }
-            },
+            artistId = releaseArtistId(renderer),
+            release = if (resolvedBrowseId?.startsWith("MPRE") == true) {
+                renderer.releaseMetadata(title, subtitle)
+            } else null,
         )
     }
+
+    private fun JsonObject.releaseMetadata(title: String, subtitle: String) = releaseInfo(
+        title, subtitle, s("releaseDate"),
+        explicit = hasExplicitBadge() ?: (this["isExplicit"] as? JsonPrimitive)?.booleanOrNull,
+    )
+
+    private fun releaseArtistId(renderer: JsonObject): String? =
+        renderer.o("menu").o("menuRenderer").a("items")?.firstNotNullOfOrNull {
+            it.o("menuNavigationItemRenderer").o("navigationEndpoint").o("browseEndpoint").s("browseId")
+                ?.takeIf { id -> id.startsWith("UC") }
+        } ?: renderer.o("subtitle").a("runs")?.firstNotNullOfOrNull {
+            it.o("navigationEndpoint").o("browseEndpoint").s("browseId")?.takeIf { id -> id.startsWith("UC") }
+        }
 
     /**
      * The credit out of a shelf card's subtitle, which reads "Song • Chelsea

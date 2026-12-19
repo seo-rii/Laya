@@ -1,0 +1,108 @@
+package com.music.laya.data
+
+import com.music.laya.data.innertube.InnertubeParser
+import com.music.laya.data.model.Discography
+import com.music.laya.data.model.HomeShelf
+import com.music.laya.data.model.ReleaseKind
+import com.music.laya.data.model.ShelfItem
+import com.music.laya.data.model.releaseInfo
+import com.music.laya.data.model.releaseSubtitle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DiscographyTest {
+    private fun card(id: String, title: String = id, subtitle: String = "Album • 2020", badge: Boolean = false) =
+        """{"musicTwoRowItemRenderer":{
+           "title":{"runs":[{"text":"$title"}]},"subtitle":{"runs":[{"text":"$subtitle"}]},
+           "navigationEndpoint":{"browseEndpoint":{"browseId":"$id"}},
+           "subtitleBadges":[{"iconType":"${if (badge) "MUSIC_EXPLICIT_BADGE" else "NONE"}"}]
+        }}"""
+
+    private fun grid(rows: String, next: String) = Json.parseToJsonElement(
+        """{"gridRenderer":{"items":[$rows],"continuations":[{"nextContinuationData":{"continuation":"$next"}}]}}""",
+    ).jsonObject
+
+    private val preview = ShelfItem("Preview", "Single • 2025", "art", null, "MPREpreview")
+    private val shelf = HomeShelf("Singles & EPs", listOf(preview), moreBrowseId = "MPADartist")
+
+    @Test
+    fun moreThanTenPagesAndAnOmittedPreviewSurvive() = runBlocking {
+        var calls = 0
+        val result = YtMusicRepository.discographyShelf(shelf, setOf("UCartist")) { token ->
+            assertEquals(if (calls == 0) null else calls.toString(), token)
+            calls++
+            grid(card("MPRE$calls"), calls.coerceAtMost(11).toString())
+        }
+        assertEquals(12, calls)
+        assertEquals(13, result.items.size)
+        assertTrue(preview in result.items)
+    }
+
+    @Test
+    fun malformedAndFailedContinuationsPreserveAllKnownReleases() = runBlocking {
+        for (fail in listOf(false, true)) {
+            val page = YtMusicRepository.discographyShelf(shelf, emptySet()) { token ->
+                when {
+                    token == null -> grid(card("MPREnew"), "more")
+                    fail -> error("connection lost")
+                    else -> grid(card("UCunrelated"), "junk")
+                }
+            }
+            assertEquals(setOf("MPREpreview", "MPREnew"), page.items.map { it.browseId }.toSet())
+        }
+        assertFailsWith<CancellationException> {
+            YtMusicRepository.discographyShelf(shelf, emptySet()) { throw CancellationException() }
+        }
+        Unit
+    }
+
+    @Test
+    fun endlessDuplicatePagesStopAndRetainRicherPreviewMetadata() = runBlocking {
+        var requests = 0
+        val page = YtMusicRepository.discographyShelf(shelf, emptySet()) {
+            requests++
+            check(requests < 5)
+            grid(card("MPREpreview", badge = true), "next$requests")
+        }
+        assertEquals(3, requests)
+        assertEquals("art", page.items.single().thumbnailUrl)
+        assertTrue(page.items.single().releaseSubtitle.startsWith("Explicit"))
+    }
+
+    @Test
+    fun catalogueMergesOnlyTheSameIdAndSortsByDate() {
+        val same = preview.copy(browseId = "MPREclean", subtitle = "EP • 2025-02-17 • Clean")
+        val newer = preview.copy(browseId = "MPREdeluxe", title = "Preview (Deluxe)", subtitle = "Album • 2025-11-03")
+        val unknown = preview.copy(browseId = "MPREunknown", subtitle = "")
+        val related = HomeShelf("Related artists", listOf(preview.copy(browseId = "UCother")))
+        val catalogue = Discography(listOf(shelf, shelf.copy(items = listOf(preview, same, newer, unknown)), related))
+        assertEquals(listOf("MPREdeluxe", "MPREclean", "MPREpreview", "MPREunknown"), catalogue.all.map { it.browseId })
+        assertEquals("Clean", catalogue.items(ReleaseKind.EP).single().release?.edition)
+        assertEquals("Deluxe", catalogue.items(ReleaseKind.ALBUM).single().release?.edition)
+        assertEquals("MPREpreview", catalogue.items(ReleaseKind.SINGLE).single().browseId)
+        assertEquals(listOf(related), catalogue.otherSections)
+        assertNull(catalogue.all.last().release?.kind)
+        assertNull(releaseInfo("1989", "앨범").date)
+        assertNull(releaseInfo("Album", "앨범").explicit)
+        assertEquals(ReleaseKind.SINGLE, releaseInfo("봄날", "싱글 • 2026").kind)
+    }
+
+    @Test
+    fun albumVersionsExcludeTheCurrentAlbumAndOtherRecommendations() {
+        val response = Json.parseToJsonElement(
+            """{"header":{"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"봄날"}]}}},
+                 "contents":[{"musicCarouselShelfRenderer":{"contents":[
+                    ${card("MPREcurrent", "봄날")},${card("MPREother", "봄날 (Deluxe)")},${card("MPREunrelated", "밤")}
+                 ]}}]}""",
+        ).jsonObject
+        val versions = InnertubeParser.parseAlbumVersions(response, "MPREcurrent")
+        assertEquals("MPREother", versions?.items?.single()?.browseId)
+    }
+}

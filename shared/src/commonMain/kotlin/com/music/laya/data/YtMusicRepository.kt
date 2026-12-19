@@ -26,6 +26,7 @@ import com.music.laya.data.model.ShelfItem
 import com.music.laya.data.model.Song
 import com.music.laya.data.model.SongMenu
 import com.music.laya.data.model.UserPlaylist
+import com.music.laya.data.sources.RecordingIdentity
 import com.music.laya.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -48,8 +49,8 @@ object YtMusicRepository {
     // answer makes the eventual player switch use the exact rendition whose
     // bytes were warmed, without repeating a 10–30 second catalogue search.
     private val audioVersionCache = ConcurrentMap<String, Song>()
-    // Cache for video version lookups from audio tracks (null means no video found).
-    private val videoVersionCache = ConcurrentMap<String, Song?>()
+    // Keep successful video lookups only. The JVM's concurrent map rejects null entries.
+    private val videoVersionCache = ConcurrentMap<String, Song>()
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
@@ -571,45 +572,57 @@ object YtMusicRepository {
         return song
     }
 
-    /**
-     * The inverse of [resolveAudio]: finds the video/music-video version of an
-     * audio-only track, used when switching back from audio to video.
-     * Resolves an audio-only track to its video version.
-     *
-     * This is the inverse of [resolveAudio] - it finds the music video
-     * for a catalogue track. Returns null when no video version is found.
-     */
+    /** Find the preferred music video for a catalogue track, if one exists. */
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
         videoVersionCache[song.videoId]?.let { return it }
-        val target = TrackMatcher.targetOf(song)
-        for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.VIDEOS)
-                .getOrNull()
-                ?.filterIsInstance<SearchResult.Track>()
-                ?.map { it.song }
-                .orEmpty()
-                // A label's "Official Audio" upload is a still over the song, not a picture: a
-                // track with only that has no video to switch to.
-                .filterNot { it.isStillPictureUpload() || it.videoType == "ATV" }
-            // The official music video first. An upload only when it credits the track's own
-            // artist: a fan's re-upload of the song over its cover has the same title and, being
-            // the same audio, the same runtime, which the matcher otherwise lets stand in for a
-            // credit that disagrees.
-            // A lyric video only when there is nothing else: words over a still aren't the video.
-            val (lyric, real) = candidates.partition { it.isLyricVideo() }
-            fun official(of: List<Song>) = of.filter { it.videoType == "OMV" }
-            fun uploads(of: List<Song>) = of.filter { it.videoType != "OMV" && TrackMatcher.sharesArtist(song.artist, it.artist) }
-            (TrackMatcher.best(official(real), target) ?: TrackMatcher.best(uploads(real), target)
-                ?: TrackMatcher.best(official(lyric), target) ?: TrackMatcher.best(uploads(lyric), target))?.let { match ->
-                Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
-                videoVersionCache[song.videoId] = match
-                return match
+        val match = findVideo(song) { query ->
+            search(query, SearchFilter.VIDEOS).getOrNull().orEmpty().mapNotNull { row ->
+                when (row) {
+                    is SearchResult.Track -> row.song
+                    is SearchResult.TopTrack -> row.song
+                    is SearchResult.Browse -> null
+                }
             }
         }
-        Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
-        return null
+        if (match != null) videoVersionCache[song.videoId] = match
+        return match
+    }
+
+    /**
+     * A fan upload from the first query must not hide the official cut from the
+     * title-only or alternate script query. Stop early once a real OMV wins.
+     */
+    internal suspend fun findVideo(song: Song, fetch: suspend (String) -> List<Song>): Song? {
+        val target = TrackMatcher.targetOf(song)
+        val wanted = RecordingIdentity(song)
+        var best: Song? = null
+        var bestRank = -1
+        var bestScore = Int.MIN_VALUE
+        for (query in TrackMatcher.queries(target)) {
+            for (row in fetch(query)) {
+                if (row.videoId == song.videoId || row.videoType == "ATV" || row.isStillPictureUpload()) continue
+                val video = if (row.isVideo) row else row.copy(isVideo = true, isVideoOrigin = true)
+                val candidate = RecordingIdentity(video)
+                val official = video.videoType == "OMV"
+                // A matching runtime alone must never vouch for a fan upload.
+                if (!wanted.sharesArtist(candidate) && !(official && wanted.sameRecording(candidate))) continue
+                // Use a shared channel to bridge an alias while retaining the normal
+                // title, explicit-edition, album-take and runtime checks.
+                val sameChannel = wanted.sharesChannel(candidate)
+                val score = TrackMatcher.score(video, target)
+                    ?: (if (sameChannel) TrackMatcher.score(video, target.copy(artist = video.artist)) else null)
+                    ?: continue
+                val rank = (if (video.isLyricVideo()) 0 else 2) + (if (official) 1 else 0)
+                if (rank > bestRank || rank == bestRank && score > bestScore) {
+                    best = video
+                    bestRank = rank
+                    bestScore = score
+                }
+            }
+            if (bestRank == 3) break
+        }
+        return best
     }
 
     /** An upload its title says is audio over a still picture, unless it also says it is a video. */

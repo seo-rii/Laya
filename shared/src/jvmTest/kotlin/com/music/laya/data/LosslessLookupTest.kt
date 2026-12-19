@@ -14,7 +14,7 @@ import kotlinx.coroutines.runBlocking
 
 class LosslessLookupTest {
     @Test
-    fun \`status comes from the response rather than provider text\`() {
+    fun `status comes from the response rather than provider text`() {
         assertEquals(LosslessStatus.NO_MATCH, LosslessStatus.from(ZarzException("429", 404)))
         assertEquals(LosslessStatus.SOURCE_ERROR, LosslessStatus.from(ZarzException("HTTP 429")))
         assertEquals(LosslessStatus.NETWORK_ERROR, LosslessStatus.from(IOException("offline")))
@@ -24,7 +24,7 @@ class LosslessLookupTest {
     }
 
     @Test
-    fun \`a search only shows its fallback after the race and only for lossy playback\`() {
+    fun `a search only shows its fallback after the race and only for lossy playback`() {
         val lookup = LosslessLookup()
         assertNull(lookup.fallback.value)
         lookup.note(LosslessStatus.NO_MATCH)
@@ -36,7 +36,7 @@ class LosslessLookupTest {
     }
 
     @Test
-    fun \`concurrent failures preserve verification and never expose request data\`() = runBlocking {
+    fun `concurrent failures preserve verification and never expose request data`() = runBlocking {
         val lookup = LosslessLookup()
         val signed = "https://example.test/verify?ticket=secret"
         val tasks = listOf(VerificationRequired(signed), ZarzException(signed, 429), IOException(signed))
@@ -46,7 +46,7 @@ class LosslessLookupTest {
     }
 
     @Test
-    fun \`read ahead and a stale search cannot update a replacement lookup\`() {
+    fun `read ahead and a stale search cannot update a replacement lookup`() {
         val old = LosslessLookup()
         val retry = LosslessLookup()
         val next = LosslessLookup()

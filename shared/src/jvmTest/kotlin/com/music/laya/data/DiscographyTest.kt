@@ -18,12 +18,20 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DiscographyTest {
-    private fun card(id: String, title: String = id, subtitle: String = "Album • 2020", badge: Boolean = false) =
-        """{"musicTwoRowItemRenderer":{
-           "title":{"runs":[{"text":"$title"}]},"subtitle":{"runs":[{"text":"$subtitle"}]},
+    private fun card(
+        id: String,
+        title: String = id,
+        subtitle: String = "Album • 2020",
+        badge: Boolean = false,
+        artistId: String? = null,
+    ): String {
+        val link = artistId?.let { ""","navigationEndpoint":{"browseEndpoint":{"browseId":"$it"}}""" }.orEmpty()
+        return """{"musicTwoRowItemRenderer":{
+           "title":{"runs":[{"text":"$title"}]},"subtitle":{"runs":[{"text":"$subtitle"$link}]},
            "navigationEndpoint":{"browseEndpoint":{"browseId":"$id"}},
            "subtitleBadges":[{"iconType":"${if (badge) "MUSIC_EXPLICIT_BADGE" else "NONE"}"}]
         }}"""
+    }
 
     private fun grid(rows: String, next: String) = Json.parseToJsonElement(
         """{"gridRenderer":{"items":[$rows],"continuations":[{"nextContinuationData":{"continuation":"$next"}}]}}""",
@@ -43,6 +51,22 @@ class DiscographyTest {
         assertEquals(12, calls)
         assertEquals(13, result.items.size)
         assertTrue(preview in result.items)
+    }
+
+    @Test
+    fun aLaterPreviewOverlapRecoversEarlierReleasesUnderTheSameAlias() = runBlocking {
+        val page = YtMusicRepository.discographyShelf(shelf, setOf("UCpage")) { token ->
+            when (token) {
+                null -> grid(card("MPREearly", artistId = "UCalias"), "overlap")
+                "overlap" -> grid(card("MPREpreview", artistId = "UCalias"), "more")
+                else -> grid(listOf(
+                    card("MPRElate", artistId = "UCalias"),
+                    card("MPREcompilation", artistId = "UClabel"),
+                ).joinToString(","), "")
+            }
+        }
+        assertEquals(setOf("MPREpreview", "MPREearly", "MPRElate"), page.items.map { it.browseId }.toSet())
+        assertEquals("art", page.items.single { it.browseId == "MPREpreview" }.thumbnailUrl)
     }
 
     @Test

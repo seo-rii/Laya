@@ -1210,6 +1210,11 @@ object YtMusicRepository {
         val items = linkedMapOf<String, ShelfItem>()
         val seen = mutableSetOf<String>()
         val preview = shelf.items.mapNotNullTo(mutableSetOf()) { it.browseId }
+        // A landing page and its own releases may link different channels for the artist.
+        // Only trust a single alternate channel corroborated by the original carousel.
+        val previewArtists = shelf.items.mapNotNullTo(mutableSetOf()) { it.artistId }
+        fun belongs(item: ShelfItem): Boolean = item.artistId == null || artistIds.isEmpty() ||
+            item.artistId in artistIds || item.browseId in preview || item.artistId == previewArtists.singleOrNull()
         var next: String? = null
         var stagnant = 0
         do {
@@ -1220,16 +1225,19 @@ object YtMusicRepository {
             } catch (_: Exception) {
                 break
             }
-            val previous = items.size
+            // The overlap that identifies an alias can arrive after the first page. Filter
+            // once all known credits have been collected so earlier releases are retained.
+            var progressed = false
             for (item in page.items) {
                 val id = item.browseId ?: continue
-                if (item.artistId != null && item.artistId !in artistIds && id !in preview) continue
+                if (id in preview) item.artistId?.let(previewArtists::add)
+                if (id !in items && belongs(item)) progressed = true
                 items[id] = items[id]?.mergeRelease(item) ?: item
             }
             // Stop looping tokens, wrong response shapes, and repeated pages
             // with rotating tokens. Tolerate a single overlapping page.
             if (page.items.isEmpty()) break
-            stagnant = if (items.size == previous) stagnant + 1 else 0
+            stagnant = if (progressed) 0 else stagnant + 1
             if (stagnant >= 2) break
             next = page.continuation?.takeIf { seen.add(it) }
         } while (next != null)
@@ -1238,7 +1246,7 @@ object YtMusicRepository {
             val id = item.browseId ?: continue
             items[id] = items[id]?.mergeRelease(item) ?: item
         }
-        return shelf.copy(items = items.values.sortedByDescending { it.release?.date })
+        return shelf.copy(items = items.values.filter(::belongs).sortedByDescending { it.release?.date })
     }
 
     /**

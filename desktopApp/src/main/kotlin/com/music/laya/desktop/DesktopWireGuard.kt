@@ -1,0 +1,172 @@
+package com.music.laya.desktop
+
+import java.io.DataOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal sealed interface TunnelState {
+    data object Off : TunnelState
+    data object Starting : TunnelState
+    data class Connected(val address: InetSocketAddress) : TunnelState
+    data object InvalidProfile : TunnelState
+    data object Failed : TunnelState
+}
+
+/** The tunnel belongs to the desktop session. Closing its settings dialog leaves playback connected. */
+internal class DesktopWireGuard(
+    private val run: suspend (Path, (TunnelState) -> Unit) -> Unit = ::runWireGuard,
+    private val routeChanged: () -> Unit = {},
+) {
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val state = MutableStateFlow<TunnelState>(TunnelState.Off)
+    val status = state.asStateFlow()
+    private var generation = 0L
+    private var worker: Job? = null
+
+    @Synchronized
+    fun connect(profile: Path) {
+        val request = ++generation
+        val old = worker
+        state.value = TunnelState.Starting
+        old?.cancel()
+        worker = scope.launch {
+            old?.join()
+            try {
+                routeChanged()
+                run(profile) { update -> publish(request, update) }
+                if (status.value is TunnelState.Connected || status.value == TunnelState.Starting) {
+                    publish(request, TunnelState.Failed)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // File names, endpoints, keys and native diagnostics never enter UI or application logs.
+                publish(request, TunnelState.Failed)
+            }
+        }
+    }
+
+    @Synchronized
+    private fun publish(request: Long, update: TunnelState) {
+        if (generation == request) state.value = update
+    }
+
+    @Synchronized
+    fun disconnect() {
+        generation++
+        state.value = TunnelState.Off
+        worker?.cancel()
+    }
+
+    fun shutdown() {
+        disconnect()
+        runBlocking { withTimeoutOrNull(3_000) { worker?.cancelAndJoin() } }
+    }
+}
+
+private const val MAX_PROFILE = 65_536
+
+/** A single bounded status line. Never treat an arbitrary endpoint as the bundled transport. */
+internal fun tunnelReply(input: InputStream): TunnelState {
+    val line = StringBuilder()
+    while (line.length < 24) {
+        val ch = input.read()
+        if (ch == 10) {
+            val text = line.toString()
+            if (text == "ERROR PROFILE") return TunnelState.InvalidProfile
+            if (!text.startsWith("READY ")) return TunnelState.Failed
+            val port = text.substringAfter(' ').toIntOrNull()?.takeIf { it in 1..65535 } ?: return TunnelState.Failed
+            return TunnelState.Connected(InetSocketAddress("127.0.0.1", port))
+        }
+        if (ch !in 32..126) return TunnelState.Failed
+        line.append(ch.toChar())
+    }
+    return TunnelState.Failed
+}
+
+private fun readProfile(path: Path): ByteArray? = try {
+    if (Files.isRegularFile(path) && Files.size(path) in 1L..MAX_PROFILE.toLong()) {
+        Files.newInputStream(path).use { it.readNBytes(MAX_PROFILE + 1) }
+            .also { if (it.size > MAX_PROFILE) it.fill(0) }
+            .takeIf { it.size in 1..MAX_PROFILE }
+    } else null
+} catch (_: IOException) {
+    null
+}
+
+/** The executable contains wireguard-go and its userspace network stack. Only the executable is extracted. */
+internal suspend fun runWireGuard(profile: Path, publish: (TunnelState) -> Unit) {
+    val binary = if (DesktopPlatform.isWindows) "laya-wireguard.exe" else "laya-wireguard"
+    val executable = Files.createTempFile("laya-wireguard-", if (DesktopPlatform.isWindows) ".exe" else "")
+    try {
+        checkNotNull(DesktopWireGuard::class.java.getResourceAsStream("/native/$binary")).use { resource ->
+            Files.newOutputStream(executable).use { resource.copyTo(it) }
+        }
+        check(DesktopPlatform.isWindows || executable.toFile().setExecutable(true, true))
+        currentCoroutineContext().ensureActive()
+        val bytes = readProfile(profile) ?: return publish(TunnelState.InvalidProfile)
+        val child = try {
+            ProcessBuilder(executable.toAbsolutePath().toString())
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+        } catch (failure: Exception) {
+            bytes.fill(0)
+            throw failure
+        }
+        try {
+            val ready = coroutineScope {
+                val reply = async(Dispatchers.IO) {
+                    // The remaining pipe is a lifetime lease. EOF also ends the tunnel after a JVM crash.
+                    try {
+                        DataOutputStream(child.outputStream).apply {
+                            writeInt(bytes.size)
+                            write(bytes)
+                            flush()
+                        }
+                    } finally {
+                        bytes.fill(0)
+                    }
+                    tunnelReply(child.inputStream)
+                }
+                try {
+                    withTimeoutOrNull(20_000) { reply.await() } ?: TunnelState.Failed
+                } finally {
+                    // A blocked pipe read does not respond to coroutine cancellation.
+                    if (!reply.isCompleted) child.destroyForcibly()
+                }
+            }
+            publish(ready)
+            if (ready is TunnelState.Connected) runInterruptible { child.waitFor() }
+        } finally {
+            bytes.fill(0)
+            runCatching { child.outputStream.close() }
+            if (!child.waitFor(1, TimeUnit.SECONDS)) {
+                child.destroyForcibly()
+                child.waitFor(1, TimeUnit.SECONDS)
+            }
+            child.inputStream.close()
+        }
+    } finally {
+        runCatching { Files.deleteIfExists(executable) }.onFailure { executable.toFile().deleteOnExit() }
+    }
+}

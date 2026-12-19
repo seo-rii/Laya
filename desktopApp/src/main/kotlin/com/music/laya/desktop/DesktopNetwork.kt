@@ -4,7 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runInterruptible
-import java.io.File
+import com.music.laya.data.Http
+import com.music.laya.data.NetworkRoutePolicy
 import java.io.IOException
 import java.net.ConnectException
 import java.net.InetSocketAddress
@@ -23,10 +24,18 @@ import javax.net.ssl.SSLException
 
 /** Optional HTTP CONNECT endpoint for HTTPS traffic to YouTube and its media hosts. */
 internal class YouTubeProxy(
-    private val address: InetSocketAddress,
+    private val address: InetSocketAddress?,
     private val system: ProxySelector?,
-) : ProxySelector() {
-    private val route = listOf(Proxy(Proxy.Type.HTTP, address))
+    private val tunnel: () -> TunnelState = { TunnelState.Off },
+) : ProxySelector(), NetworkRoutePolicy {
+    // A proxy with no usable destination keeps clients from interpreting an empty list as DIRECT.
+    private val blocked = InetSocketAddress("127.0.0.1", 0)
+
+    private fun endpoint(): InetSocketAddress? = when (val current = tunnel()) {
+        TunnelState.Off -> address
+        is TunnelState.Connected -> current.address
+        else -> blocked
+    }
 
     private fun applies(uri: URI): Boolean {
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
@@ -34,11 +43,23 @@ internal class YouTubeProxy(
         return domains.any { host == it || host.endsWith(".$it") }
     }
 
-    override fun select(uri: URI): List<Proxy> =
-        if (applies(uri)) route else system?.select(uri) ?: listOf(Proxy.NO_PROXY)
+    override fun select(uri: URI): List<Proxy> {
+        if (applies(uri)) endpoint()?.let { return listOf(Proxy(Proxy.Type.HTTP, it)) }
+        return system?.select(uri) ?: listOf(Proxy.NO_PROXY)
+    }
+
+    // A pooled HTTP/2 connection can survive a proxy change. Reject it before sending a request.
+    override fun permits(uri: URI, proxy: Proxy): Boolean {
+        if (!applies(uri)) return true
+        return when (val current = tunnel()) {
+            TunnelState.Off -> true
+            is TunnelState.Connected -> proxy.type() == Proxy.Type.HTTP && proxy.address() == current.address
+            else -> false
+        }
+    }
 
     override fun connectFailed(uri: URI, sa: SocketAddress, ioe: IOException) {
-        if (!applies(uri)) system?.connectFailed(uri, sa, ioe)
+        if (!applies(uri) || endpoint() == null) system?.connectFailed(uri, sa, ioe)
     }
 
     companion object {
@@ -68,10 +89,12 @@ internal object DesktopNetwork {
     val configured get() = store.string(PROXY)
     private val system = ProxySelector.getDefault()
 
+    val wireGuard = DesktopWireGuard(routeChanged = { Http.client.connectionPool.evictAll() })
+
     /** Both shared OkHttp and the desktop's range reader capture their selector at construction. */
     fun install() {
-        val address = YouTubeProxy.parse(atStartup) ?: return
-        ProxySelector.setDefault(YouTubeProxy(address, system))
+        ProxySelector.setDefault(YouTubeProxy(YouTubeProxy.parse(atStartup), system) { wireGuard.status.value })
+        Runtime.getRuntime().addShutdownHook(Thread({ wireGuard.shutdown() }, "Laya-WireGuard-shutdown"))
     }
 
     fun setGeneralYouTube(enabled: Boolean) {
@@ -91,14 +114,19 @@ internal object DesktopNetwork {
     suspend fun diagnose(input: String): String = runInterruptible(Dispatchers.IO) {
         val endpoint = YouTubeProxy.parse(input)
         require(input.isBlank() || endpoint != null)
+        val selected = wireGuard.status.value
         val http = HttpClient.newBuilder().apply {
             connectTimeout(Duration.ofSeconds(4))
             followRedirects(HttpClient.Redirect.NEVER)
-            if (endpoint != null) proxy(YouTubeProxy(endpoint, system))
-            else proxy(system ?: HttpClient.Builder.NO_PROXY)
+            proxy(YouTubeProxy(endpoint, system) { wireGuard.status.value })
         }.build()
         buildString {
-            appendLine(if (endpoint == null) "Route: system" else "Route: HTTP CONNECT")
+            appendLine(when {
+                selected is TunnelState.Connected -> "Route: WireGuard"
+                selected != TunnelState.Off -> return@runInterruptible "WireGuard · OFFLINE"
+                endpoint != null -> "Route: HTTP CONNECT"
+                else -> "Route: system"
+            })
             for (host in listOf("music.youtube.com", "www.youtube.com")) {
                 val start = System.nanoTime()
                 val request = HttpRequest.newBuilder(URI("https://$host/"))
@@ -114,33 +142,6 @@ internal object DesktopNetwork {
                 appendLine("$host  $result  ${elapsedMs}ms")
             }
         }.trimEnd()
-    }
-
-    /** Existing profiles and permissions stay with the installed client or network settings. */
-    suspend fun openWireGuard(): Boolean = runInterruptible(Dispatchers.IO) {
-        val commands = when {
-            DesktopPlatform.isMac -> listOf(listOf("/usr/bin/open", "-a", "WireGuard"))
-            DesktopPlatform.isWindows -> {
-                val programs = System.getenv("ProgramFiles") ?: return@runInterruptible false
-                listOf(listOf(File(programs, "WireGuard/WireGuard.exe").absolutePath))
-            }
-            DesktopPlatform.isLinux -> listOf(
-                listOf("/usr/bin/nm-connection-editor"),
-                listOf("/usr/bin/gnome-control-center", "network"),
-                listOf("/usr/bin/systemsettings", "kcm_networkmanagement"),
-            )
-            else -> emptyList()
-        }
-        commands.any { args ->
-            if (!File(args.first()).canExecute()) return@any false
-            try {
-                val process = ProcessBuilder(args).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD).start()
-                !process.waitFor(500, java.util.concurrent.TimeUnit.MILLISECONDS) || process.exitValue() == 0
-            } catch (_: IOException) {
-                false
-            }
-        }
     }
 }
 

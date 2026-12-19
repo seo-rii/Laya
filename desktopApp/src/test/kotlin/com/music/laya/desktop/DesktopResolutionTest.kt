@@ -64,10 +64,10 @@ class DesktopResolutionTest {
             val stale = decks.prepareNext()
             val incoming = decks.prepareNext()
             assertFalse(stale.isActive)
-            decks.promote(stale)
+            assertFalse(decks.promote(stale))
             assertSame(playing, decks.current)
             assertTrue(playing.isActive)
-            decks.promote(incoming)
+            assertTrue(decks.promote(incoming))
             assertFalse(playing.isActive)
             decks.prepareNext()
             decks.clearNext()
@@ -90,5 +90,26 @@ class DesktopResolutionTest {
         assertFalse(failed.copy(isLoading = true).canRetry)
         assertFalse(failed.copy(streamFormat = DesktopStreamFormat()).canRetry)
         assertFalse(failed.copy(error = null).canRetry)
+    }
+
+    @Test
+    fun retiredDeckCannotReplaceCurrentTrackBeforeClearCommandRuns() = runBlocking {
+        val decks = DesktopDeckResolutions(this)
+        try {
+            val incoming = decks.prepareNext()
+            decks.clearNext()
+            val chosen = decks.replaceCurrent()
+            assertFalse(decks.promote(incoming))
+            assertSame(chosen, decks.current)
+            assertTrue(chosen.isActive)
+
+            val cancelled = decks.prepareNext()
+            cancelled.cancel()
+            assertFalse(decks.promote(cancelled))
+            assertSame(chosen, decks.current)
+        } finally {
+            decks.clearNext()
+            decks.current.cancel()
+        }
     }
 }

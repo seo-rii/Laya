@@ -900,6 +900,7 @@ class DesktopPlaybackEngine(
         runCatching { thread.join(timeoutMs) }
     }
 
+    @Synchronized
     private fun clearUpcoming() {
         resolutions.clearNext()
         nextSong = null
@@ -1381,9 +1382,12 @@ class DesktopPlaybackEngine(
         onEnded()
     }
 
+    @Synchronized
     private fun promoteUpcoming() {
         val incoming = upcoming ?: return
-        resolutions.promote(incoming.request)
+        // A queue edit retires the request immediately. ClearUpcoming closes its decoder
+        // on the next audio-thread pass, so the old deck can still be here at handoff.
+        if (!resolutions.promote(incoming.request)) return
         val plan = activePlan
         activePlan = null
         transitionEcho = null
@@ -1447,7 +1451,9 @@ class DesktopPlaybackEngine(
      * untouched and keeps blending to the end; [promoteUpcoming] then only retires the
      * outgoing decoder.
      */
+    @Synchronized
     private fun switchDisplay(incoming: Track) {
+        if (incoming.request !== resolutions.next || !incoming.request.isActive) return
         synchronized(blendLock) { displaySwitched = true }
         DesktopTrackLog.log("blend midpoint: showing '${incoming.song.title}'")
         publishTrack(incoming, isPlaying = !paused, positionUs = incomingHeardUs(incoming))

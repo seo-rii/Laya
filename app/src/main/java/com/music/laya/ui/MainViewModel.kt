@@ -2186,7 +2186,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val first = next.data
-        _library.value = UiState.Success(first.copy(likedContinuation = null))
+        LikeState.seedLiked(first.likedSongs.mapTo(HashSet()) { it.videoId })
+        val overrides = LikeState.overrides.value
+        _library.value = UiState.Success(first.copy(
+            likedSongs = first.likedSongs.filter { overrides[it.videoId] == LikeStatus.LIKE },
+            likedContinuation = null,
+        ))
         val token = first.likedContinuation ?: return
         likedSyncJob = viewModelScope.launch {
             // Keep the first page responsive. Check the listener again after every network call

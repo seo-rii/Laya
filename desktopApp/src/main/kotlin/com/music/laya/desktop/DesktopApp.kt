@@ -3577,10 +3577,14 @@ fun LayaDesktopApp() {
             return
         }
         val setVideoId = song.setVideoId ?: return
+        val owner = playlistSession()
         scope.launch {
             // A Spotify page's rows carry their track uri in setVideoId.
             val spotifyId = browseId.takeIf { it.startsWith(SPOTIFY_PAGE_PREFIX) }?.removePrefix(SPOTIFY_PAGE_PREFIX)
-            if (spotifyId == null && YtMusicRepository.playlistOwned(browseId).getOrNull() != true) {
+            val owned = if (spotifyId != null) SpotifyAccount.ownsPage(browseId)
+                else YtMusicRepository.playlistOwned(browseId).getOrNull() == true
+            if (owner != playlistSession()) return@launch
+            if (!owned) {
                 DesktopPlayerHost.showMessage(DesktopStrings["remove_from_playlist"] + " · " + DesktopStrings["failed"])
                 return@launch
             }
@@ -3589,6 +3593,7 @@ fun LayaDesktopApp() {
                     browseId.removePrefix("VL"),
                     listOf(setVideoId to song.videoId),
                 )).onSuccess {
+                if (owner != playlistSession()) return@launch
                 libraryStale = true
                 val current = openedCollection
                 if (current != null && current.browseId == browseId) {
@@ -3664,15 +3669,13 @@ fun LayaDesktopApp() {
                     // of kilobytes through the preference store, and that is a disk flush.
                     withContext(Dispatchers.IO) { persistence.saveLikedIds(likedIds) }
                 }
-                // Liked Music is published to the tab a page budget deep; the rest is followed here
-                // for its ids alone, so a liked track past the budget still reads as liked.
+                // Append later pages to the tab and seed their ids for playback controls.
                 // Tied to the account it was fetched for: the liked set is one shared map, and a
                 // sync still running after a switch would seed it with a stranger's likes.
                 page.likedContinuation?.let { token ->
                     likedSyncJob = scope.launch {
                         val extra = HashSet<String>()
-                        DesktopSearchClient.syncLikedSongs(token) { songs ->
-                            if (syncingFor != playlistSession()) return@syncLikedSongs
+                        DesktopSearchClient.syncLikedSongs(token, { syncingFor == playlistSession() }) { songs ->
                             extra += songs.map { it.videoId }
                             val loaded = (libraryState as? UiState.Success)?.data ?: return@syncLikedSongs
                             libraryState = UiState.Success(loaded.copy(
@@ -3689,7 +3692,10 @@ fun LayaDesktopApp() {
                     }
                 }
             },
-            onFailure = { libraryState = UiState.Error(it.message ?: "Could not load your library") },
+            onFailure = {
+                if (syncingFor != playlistSession()) return@LaunchedEffect
+                libraryState = UiState.Error(it.message ?: "Could not load your library")
+            },
         )
         // A session refused mid-flight is dropped by the request itself, so the answer to "are we
         // signed in" is only settled once the call is over.

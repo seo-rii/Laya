@@ -31,6 +31,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -684,7 +686,7 @@ object YtMusicRepository {
             val likedPage = liked.await()
             val likedSongs = likedPage?.songs.orEmpty().distinctBy { it.videoId }
             val likedIds = likedSongs.mapTo(HashSet()) { it.videoId }
-            LikeState.seedLiked(likedIds)
+            // Only the caller knows whether this response still belongs to the active listener.
             LibraryPage(
                 likedSongs = likedSongs,
                 // Thumbs-up'd tracks are also in the library feed; only what
@@ -725,8 +727,10 @@ object YtMusicRepository {
         if (firstToken == null) return
         val seen = HashSet<String>()
         var next: String? = firstToken
-        while (next != null && seen.add(next)) {
+        while (!next.isNullOrBlank() && seen.add(next)) {
+            currentCoroutineContext().ensureActive()
             val page = loadNext(next) ?: return
+            currentCoroutineContext().ensureActive()
             LikeState.seedLiked(page.songs.mapTo(HashSet()) { it.videoId })
             next = page.continuation
         }

@@ -1,5 +1,6 @@
 package com.music.laya.desktop
 
+import com.music.laya.data.SourceHttpFailure
 import com.music.laya.data.model.SearchFilter
 import com.music.laya.data.model.SearchResult
 import com.music.laya.data.model.Song
@@ -256,7 +257,8 @@ internal open class DesktopAddonException(message: String) : Exception(message)
 internal class DesktopAddonNotFound : DesktopAddonException("Not found")
 
 /** A transient outage rather than a configuration error; the row says so. */
-internal class DesktopAddonUnavailable(message: String) : DesktopAddonException(message)
+internal class DesktopAddonUnavailable(message: String, override val statusCode: Int? = null) :
+    DesktopAddonException(message), SourceHttpFailure
 
 // ── Client ───────────────────────────────────────────────────────────────
 
@@ -449,7 +451,7 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
         }
         when {
             code == 401 || code == 403 -> throw DesktopAddonException("The addon refused its key (HTTP $code)")
-            code >= 500 -> throw DesktopAddonUnavailable("HTTP $code")
+            code >= 500 -> throw DesktopAddonUnavailable("HTTP $code", code)
         }
         "Ready"
     }
@@ -475,8 +477,8 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
                 code == 404 -> throw DesktopAddonNotFound()
                 else -> addonRetryDelayMs(code, response.headers["Retry-After"], attempt)
                     ?: when {
-                        code == 429 -> throw DesktopAddonUnavailable("This addon is rate limiting Laya")
-                        code >= 500 -> throw DesktopAddonUnavailable("HTTP $code")
+                        code == 429 -> throw DesktopAddonUnavailable("This addon is rate limiting Laya", 429)
+                        code >= 500 -> throw DesktopAddonUnavailable("HTTP $code", code)
                         else -> throw DesktopAddonException("HTTP $code")
                     }
             }
@@ -1010,7 +1012,7 @@ internal object DesktopSourceFormats {
             code in 200..299 -> response.bodyAsText().takeIf { it.isNotBlank() }
                 ?: throw DesktopAddonException("Empty response")
             code == 404 -> throw DesktopAddonNotFound()
-            code >= 500 -> throw DesktopAddonUnavailable("HTTP $code")
+            code >= 500 -> throw DesktopAddonUnavailable("HTTP $code", code)
             else -> throw DesktopAddonException("HTTP $code")
         }
     }

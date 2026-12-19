@@ -64,14 +64,14 @@ object QueueBuilder {
         }
         val station = if (preferVideos || songsOnly.isEmpty()) ordered.sortedByDescending { it.videoType == "OMV" }
             else ordered
-        for (candidate in distinctRecordings(existing, station)) {
-            val artists = candidate.artistKeys
-            if (artists.any { key ->
-                    val cap = if (key in seedArtists) SEED_ARTIST_LIMIT else PER_ARTIST_LIMIT
-                    (perArtist[key] ?: 0) >= cap
-                }
-            ) continue
-            for (key in artists) perArtist[key] = (perArtist[key] ?: 0) + 1
+        val available = distinctRecordings(existing, station) { candidate ->
+            candidate.artistKeys.all { key ->
+                val cap = if (key in seedArtists) SEED_ARTIST_LIMIT else PER_ARTIST_LIMIT
+                (perArtist[key] ?: 0) < cap
+            }
+        }
+        for (candidate in available) {
+            for (key in candidate.artistKeys) perArtist[key] = (perArtist[key] ?: 0) + 1
             out += candidate.song
             if (out.size >= limit) break
         }
@@ -83,7 +83,11 @@ object QueueBuilder {
         distinctRecordings(existing, candidates).take(limit.coerceAtLeast(0)).map { it.song }.toList()
 
     /** Index the current queue once, keeping each candidate's original queue entry and metadata. */
-    private fun distinctRecordings(existing: List<Song>, candidates: List<Song>): Sequence<RecordingIdentity> = sequence {
+    private fun distinctRecordings(
+        existing: List<Song>,
+        candidates: List<Song>,
+        eligible: (RecordingIdentity) -> Boolean = { true },
+    ): Sequence<RecordingIdentity> = sequence {
         val ids = mutableSetOf<String>()
         val byTitle = mutableMapOf<String, MutableList<RecordingIdentity>>()
         for (song in existing) {
@@ -92,10 +96,12 @@ object QueueBuilder {
             byTitle.getOrPut(entry.title) { mutableListOf() }.add(entry)
         }
         for (song in candidates) {
-            if (song.videoId.isNotBlank() && !ids.add(song.videoId)) continue
+            if (song.videoId in ids) continue
             val entry = RecordingIdentity(song)
             val matches = byTitle.getOrPut(entry.title) { mutableListOf() }
-            if (matches.any { it.sameRecording(entry) }) continue
+            // A rejected collaboration must not hide a later eligible credit for the same title.
+            if (matches.any { it.sameRecording(entry) } || !eligible(entry)) continue
+            if (song.videoId.isNotBlank()) ids.add(song.videoId)
             matches += entry
             yield(entry)
         }

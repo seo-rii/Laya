@@ -54,6 +54,16 @@ class QueueRecordingTest {
     }
 
     @Test
+    fun aCappedCollaborationDoesNotReserveTheOtherArtistsRecording() {
+        val first = Song("one", "One", "Guest", null)
+        val second = Song("two", "Two", "Guest", null)
+        val capped = Song("duet", "Night", "Guest & Singer", null)
+        val eligible = capped.copy(videoId = "single", artist = "Singer")
+        val station = listOf(first, second, capped, eligible)
+        assertEquals(listOf(first, second, eligible), QueueBuilder.extend(listOf(seed), station, 10))
+    }
+
+    @Test
     fun theCurrentSeedDeterminesTheCapEvenWithHistoryAppended() {
         val history = Song("old", "Other", "Someone", null)
         val songs = (1..5).map { seed.copy(videoId = "song$it", title = "Song $it") }

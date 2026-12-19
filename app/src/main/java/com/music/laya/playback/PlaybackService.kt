@@ -3460,6 +3460,7 @@ class PlaybackService : MediaLibraryService() {
         if (!SignedIn.state(this).value) return
         favoriteActionJob = scope.launch {
             YtMusicRepository.rate(videoId, target)
+                .onSuccess { com.music.laya.download.LikedDownloads.likesChanged() }
                 .onFailure {
                     LikeState.set(videoId, previous)
                     refreshCustomLayouts()

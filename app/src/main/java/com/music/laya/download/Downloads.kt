@@ -183,10 +183,12 @@ object Downloads {
         enqueueIfIdle(context, song, from, null)
     }
 
-    internal fun enqueueAutomatic(context: Context, song: Song, ticket: Any): Boolean =
+    internal enum class EnqueueResult { SKIPPED, STARTED, SERVICE_UNAVAILABLE }
+
+    internal fun enqueueAutomatic(context: Context, song: Song, ticket: Any): EnqueueResult =
         enqueueIfIdle(context, song, null, ticket)
 
-    private fun enqueueIfIdle(context: Context, song: Song, from: String?, ticket: Any?): Boolean {
+    private fun enqueueIfIdle(context: Context, song: Song, from: String?, ticket: Any?): EnqueueResult {
         val id = song.videoId
         // A copy straight out of the song cache spends no data, so the Wi-Fi
         // rule has nothing to say about it.
@@ -200,13 +202,13 @@ object Downloads {
                 DownloadSession.queued(song, from)
                 fail(id, WIFI_ONLY_REFUSAL)
             }
-            return false
+            return EnqueueResult.SKIPPED
         }
         synchronized(lock) {
             if (id in pending || id in running) {
                 // A manual tap takes ownership even if this transfer began automatically.
                 if (ticket == null) automatic.remove(id)
-                return false
+                return EnqueueResult.SKIPPED
             }
             if (ticket != null) automatic[id] = ticket
             pending[id] = song
@@ -224,8 +226,9 @@ object Downloads {
             Log.w(TAG, "could not start the download service: ${it.message}")
             synchronized(lock) { pending.remove(id); automatic.remove(id) }
             fail(id, "Downloads can't start right now")
+            return EnqueueResult.SERVICE_UNAVAILABLE
         }
-        return true
+        return EnqueueResult.STARTED
     }
 
     /**

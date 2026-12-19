@@ -28,7 +28,18 @@ object LikedDownloads {
     private val revision = MutableStateFlow(0L)
     // Cancel All invalidates the current traversal without scheduling a replacement.
     private var cancelledBatches = 0L
-    fun stopBatch() { cancelledBatches++ }
+    private var retryOnResume = false
+    fun stopBatch() {
+        retryOnResume = false
+        cancelledBatches++
+    }
+
+    fun foreground() {
+        if (retryOnResume) {
+            retryOnResume = false
+            likesChanged()
+        }
+    }
 
     private var change: ((Boolean) -> Unit)? = null
 
@@ -40,6 +51,7 @@ object LikedDownloads {
         identities.distinctUntilChanged().collectLatest { owner ->
             change = null
             enabled.value = null
+            retryOnResume = false
             if (owner == null) return@collectLatest
             enabled.value = prefs.getBoolean(owner, false)
             val setter: (Boolean) -> Unit = { value ->
@@ -81,11 +93,20 @@ object LikedDownloads {
             },
         ) { song ->
             val id = song.videoId
-            if (id in Downloads.saved.value) return@visitLikedTracks
+            if (id in Downloads.saved.value && Downloads.savedUri(context, id) != null) return@visitLikedTracks
+            if (!valid()) return@visitLikedTracks
             if ((LikeState.overrides.value[id] ?: LikeStatus.LIKE) != LikeStatus.LIKE) return@visitLikedTracks
             // Keep only one automatic transfer in flight. Never own a pre-existing manual job.
             val ticket = Any()
-            if (!Downloads.enqueueAutomatic(context, song, ticket)) return@visitLikedTracks
+            when (Downloads.enqueueAutomatic(context, song, ticket)) {
+                Downloads.EnqueueResult.SKIPPED -> return@visitLikedTracks
+                Downloads.EnqueueResult.SERVICE_UNAVAILABLE -> {
+                    stopBatch()
+                    retryOnResume = true
+                    return@visitLikedTracks
+                }
+                Downloads.EnqueueResult.STARTED -> retryOnResume = false
+            }
             try {
                 Downloads.active.map { it[id] }.first { it !is DownloadState.Queued && it !is DownloadState.Running }
             } finally {

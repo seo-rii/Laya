@@ -235,10 +235,14 @@ internal object IosDownloads {
         localUri = urlOf(fileOf(e)), localPath = fileOf(e).toString(), downloadFormat = e.badge,
     )
 
+    /** CarPlay only needs the newest playable entries, without opening files for duration probes. */
+    internal fun songs(limit: Int = Int.MAX_VALUE): List<Song> = saved.value.values.asSequence()
+        .sortedByDescending { it.added }.filter(::onDisk).take(limit).map(::localSong).toList()
+
     /** The Downloads page, newest first. */
     fun page(): DetailPage {
         fillDurations()
-        val songs = saved.value.values.filter(::onDisk).sortedByDescending { it.added }.map(::localSong)
+        val songs = songs()
         return DetailPage(DOWNLOADS_BROWSE_ID, blocking { getString(Res.string.downloads) }, blocking { getPluralString(Res.plurals.song_count_plural, songs.size, songs.size) }, songs.firstOrNull()?.thumbnailUrl, UiState.Success(songs))
     }
 

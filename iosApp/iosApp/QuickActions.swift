@@ -1,3 +1,4 @@
+import CarPlay
 import SwiftUI
 import UIKit
 import LayaKit
@@ -24,6 +25,12 @@ final class QuickActionsAppDelegate: NSObject, UIApplicationDelegate {
         configurationForConnecting session: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
+        if session.role == .carTemplateApplication {
+            let config = UISceneConfiguration(name: "Laya CarPlay", sessionRole: session.role)
+            config.sceneClass = CPTemplateApplicationScene.self
+            config.delegateClass = CarPlaySceneDelegate.self
+            return config
+        }
         // A cold launch brings its action here instead of to the scene delegate.
         if let item = options.shortcutItem { QuickActions.perform(item) }
         let config = UISceneConfiguration(name: nil, sessionRole: session.role)

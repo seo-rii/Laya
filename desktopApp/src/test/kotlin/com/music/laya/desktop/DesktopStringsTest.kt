@@ -27,6 +27,29 @@ class DesktopStringsTest {
     }
 
     @Test
+    fun `the lyric player observes the app language and the separate translation choice`() {
+        val beforeApp = DesktopStrings.language.value
+        val beforeTranslation = DesktopTranslationSetting.language.value
+        try {
+            val app = DesktopPlayerSettings.appLanguage
+            val target = DesktopPlayerSettings.translationLanguage
+            DesktopTranslationSetting.set("")
+            DesktopStrings.setLanguage("ko")
+            assertEquals("ko", app.value)
+            assertEquals("", target.value)
+            DesktopTranslationSetting.set("zh-TW")
+            DesktopStrings.setLanguage("ja")
+            assertEquals("ja", app.value)
+            assertEquals("zh-TW", target.value)
+            DesktopTranslationSetting.set("")
+            assertEquals("", target.value)
+        } finally {
+            DesktopTranslationSetting.set(beforeTranslation)
+            DesktopStrings.setLanguage(beforeApp)
+        }
+    }
+
+    @Test
     fun `every language offered has a catalogue behind it`() {
         DesktopStrings.available
             .filter { it.tag.isNotBlank() }

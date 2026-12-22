@@ -624,6 +624,7 @@ fun LayaDesktopApp() {
     var searchSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     // Playable rows for the half-typed query, shown under the text completions.
     var searchTypeahead by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
+    var searchTypeaheadQuery by remember { mutableStateOf("") }
     // False while the query is being set *by* the app.
     var searchTyping by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
@@ -2830,10 +2831,9 @@ fun LayaDesktopApp() {
     /** Typing, from the page's field or the sidebar's: the typeahead follows, and an empty field goes back to recents. */
     fun editQuery(text: String) {
         if (text != query) {
+            // The suggestions stay until the new text's arrive: cleared here, they would blink with every key.
             searchRequests.cancel()
             searchLoading = false
-            searchTypeahead = emptyList()
-            searchSuggestions = emptyList()
             searchCommitted = false
             searchRows = emptyList()
             searchError = null
@@ -2883,11 +2883,13 @@ fun LayaDesktopApp() {
         // An artist or album opened from the last results is left for the new ones; back returns to it.
         if (!onSearchPage()) selectDestination(DesktopDestination.SEARCH)
         searchTyping = false
+        // The typeahead is YouTube Music's: it has no part in a search of YouTube's videos.
+        if (DesktopYouTubeSearch.applies(DesktopNetwork.generalYouTube.value, filter)) searchTypeahead = emptyList()
         searchSuggestions = emptyList()
         // Submitting is picking the first track the typeahead offered, as on the phone — or, with
         // none, the first the results bring back.
-        val videos = DesktopYouTubeSearch.applies(DesktopNetwork.generalYouTube.value, searchFilter)
-        val typedHit = if (videos) null else searchTypeahead.firstNotNullOfOrNull { row ->
+        // The rows on screen may still be an earlier keystroke's.
+        val typedHit = if (searchTypeaheadQuery.trim() != q) null else searchTypeahead.firstNotNullOfOrNull { row ->
             when (row) {
                 is SearchResult.TopTrack -> row.song
                 is SearchResult.Track -> row.song
@@ -2947,6 +2949,7 @@ fun LayaDesktopApp() {
         val media = DesktopSearchClient.searchTypeahead(q)
         if (isActive && q == query && searchTyping && !searchAddons) {
             searchTypeahead = media.getOrDefault(emptyList()).take(TYPEAHEAD_MEDIA_LIMIT)
+            searchTypeaheadQuery = q
         }
     }
 

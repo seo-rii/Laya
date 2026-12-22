@@ -138,6 +138,9 @@
     <string name="personal_phone">Handy von %1$s</string>
     <string name="this_phone">Dieses Smartphone</string>
     <string name="albums">Alben</string>
+    <string name="discography">Diskografie</string>
+    <string name="singles">Singles</string>
+    <string name="eps">EPs</string>
     <string name="artists">Künstler</string>
     <string name="card_plays_format">%1$s Wiedergaben</string>
     <string name="card_songs_format">%1$s Titel</string>

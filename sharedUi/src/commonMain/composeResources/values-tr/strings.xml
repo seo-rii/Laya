@@ -138,6 +138,9 @@
     <string name="personal_phone">%1$s adlı kişinin telefonu</string>
     <string name="this_phone">Bu telefon</string>
     <string name="albums">Albümler</string>
+    <string name="discography">Diskografi</string>
+    <string name="singles">Tekliler</string>
+    <string name="eps">EP’ler</string>
     <string name="artists">Sanatçılar</string>
     <string name="card_plays_format">%1$s oynatma</string>
     <string name="card_songs_format">%1$s şarkı</string>

@@ -138,6 +138,9 @@
     <string name="personal_phone">הטלפון של %1$s</string>
     <string name="this_phone">הטלפון הזה</string>
     <string name="albums">אלבומים</string>
+    <string name="discography">דיסקוגרפיה</string>
+    <string name="singles">סינגלים</string>
+    <string name="eps">EP</string>
     <string name="artists">אמנים</string>
     <string name="card_plays_format">%1$s השמעות</string>
     <string name="card_songs_format">%1$s שירים</string>

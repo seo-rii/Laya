@@ -138,6 +138,9 @@
     <string name="personal_phone">%1$s का फ़ोन</string>
     <string name="this_phone">यह फ़ोन</string>
     <string name="albums">एल्बम</string>
+    <string name="discography">डिस्कोग्राफ़ी</string>
+    <string name="singles">सिंगल</string>
+    <string name="eps">EP</string>
     <string name="artists">कलाकार</string>
     <string name="card_plays_format">%1$s बार सुना गया</string>
     <string name="card_songs_format">%1$s गाने</string>

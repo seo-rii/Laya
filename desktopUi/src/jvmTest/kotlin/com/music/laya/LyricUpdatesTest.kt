@@ -10,8 +10,10 @@ import com.music.laya.ui.player.followLyrics
 import com.music.laya.ui.player.lyricUpdates
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -24,9 +26,10 @@ class LyricUpdatesTest {
             val playing = bits and 8 != 0
             val reduced = bits and 16 != 0
             val expected = when {
+                !visible || !timed -> LyricUpdates.NONE
+                !playing -> LyricUpdates.READINGS
                 bits == 15 -> LyricUpdates.SWEEP
-                visible && timed -> LyricUpdates.READINGS
-                else -> LyricUpdates.NONE
+                else -> LyricUpdates.LINES
             }
             assertEquals(expected, lyricUpdates(visible, timed, words, playing, reduced), "flags $bits")
         }
@@ -49,5 +52,19 @@ class LyricUpdatesTest {
             val at = sampled / 1_000_000.0
             assertEquals(1_000L, engine.frame(at + 60_000, 1_000L, at, 0L))
         }
+    }
+
+    @Test fun wholeLinesKeepMovingBetweenReadings() = runBlocking {
+        val position = PlaybackPosition()
+        position.report(1_000, System.nanoTime())
+        val display = mutableLongStateOf(1_000L)
+        val follow = launch {
+            LyricClock(1_000).followLyrics(
+                LyricPlayhead(position, mutableStateOf(0)), display, LyricUpdates.LINES, isPlaying = true,
+            )
+        }
+        // No second reading arrives, so only the clock itself can carry the line forward.
+        withTimeout(10_000) { while (display.longValue < 1_100) delay(10) }
+        follow.cancelAndJoin()
     }
 }

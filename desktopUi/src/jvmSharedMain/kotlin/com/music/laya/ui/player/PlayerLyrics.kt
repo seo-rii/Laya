@@ -641,7 +641,10 @@ internal fun CurrentLyricStrip(
     val index by remember(lines, clock) {
         derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
     }
-    val stripRtl = lines.getOrNull(index)?.let { !it.isGap && isRtl(it.text) } == true
+    // The direction of what the strip shows: the line, or the localized note standing in for a gap.
+    val current = lines.getOrNull(index)
+    val stripRtl = lines.any { it.timeMs > 0L } &&
+        isRtl(if (current == null || current.isGap) stringResource(Res.string.instrumental) else current.text)
     val align = Alignment.CenterStart
 
     CompositionLocalProvider(LocalLayoutDirection provides if (stripRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -722,13 +725,19 @@ private fun nanosToMs(nanos: Long): Double = nanos / 1_000_000.0
 /** A hidden or iconified AWT window can keep its Compose content alive. */
 val LocalPlayerWindowVisible = androidx.compose.runtime.compositionLocalOf { true }
 
-/** Only visible word sweeps need interpolated frames. A seek while paused is still a reading. */
-internal enum class LyricUpdates { NONE, READINGS, SWEEP }
+/**
+ * How the lyric clock is kept. Only a visible word sweep needs frames ([SWEEP]). Whole lines need the same
+ * interpolated time but no drawing between two of them, so they are stepped by a timer ([LINES]): the player
+ * publishes a reading four times a second, and a line lit by the reading itself would land up to a quarter of
+ * a second late. While paused, every reading is the truth, a seek included ([READINGS]).
+ */
+internal enum class LyricUpdates { NONE, READINGS, LINES, SWEEP }
 
 internal fun lyricUpdates(visible: Boolean, timed: Boolean, words: Boolean, playing: Boolean, reduced: Boolean) =
     when {
         !visible || !timed -> LyricUpdates.NONE
-        !words || !playing || reduced -> LyricUpdates.READINGS
+        !playing -> LyricUpdates.READINGS
+        !words || reduced -> LyricUpdates.LINES
         else -> LyricUpdates.SWEEP
     }
 
@@ -738,7 +747,6 @@ private fun rememberLyricClock(
     playhead: LyricPlayhead,
     lines: List<LyricLine>,
     isPlaying: Boolean,
-    active: Boolean = true,
 ): MutableLongState {
     val clock = remember(trackKey, playhead) {
         mutableLongStateOf(Snapshot.withoutReadObservation { playhead.positionMs })
@@ -746,7 +754,9 @@ private fun rememberLyricClock(
     val timed = remember(lines) { lines.any { it.timeMs > 0L || it.isWordSynced } }
     val words = remember(lines) { lines.any { it.isWordSynced || it.background?.isWordSynced == true } }
     val reduced by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val visible = rememberIsForeground() && LocalPlayerWindowVisible.current && active
+    // Foreground here means the window has focus. Readings cost nothing between seeks, so a paused song
+    // follows one made from the tray or a media key while another window is in front.
+    val visible = LocalPlayerWindowVisible.current && (rememberIsForeground() || !isPlaying)
     val updates = lyricUpdates(visible, timed, words, isPlaying, reduced)
     // Preserve the hold timestamp across pause/resume, including a hidden window.
     val engine = remember(clock) { LyricClock(Snapshot.withoutReadObservation { clock.longValue }) }
@@ -768,12 +778,16 @@ internal suspend fun LyricClock.followLyrics(
     }
     if (updates == LyricUpdates.READINGS) {
         snapshotFlow { playhead.positionMs }.collect {
-            if (!isPlaying) hold(it, nanosToMs(System.nanoTime()))
+            hold(it, nanosToMs(System.nanoTime()))
             clock.longValue = it
         }
         return
     }
     restart()
+    while (updates == LyricUpdates.LINES) {
+        clock.longValue = tick(playhead, System.nanoTime())
+        delay(LINE_STEP_MS)
+    }
     while (true) {
         withFrameNanos { frameNanos ->
             // Readings are stamped on the System.nanoTime clock. The frame
@@ -782,19 +796,26 @@ internal suspend fun LyricClock.followLyrics(
             // two are seconds apart and the real clock is used instead.
             val system = System.nanoTime()
             val now = if (abs(system - frameNanos) < SAME_CLOCK_NANOS) frameNanos else system
-            val sampledAt = playhead.sampledAtNanos
-            clock.longValue = frame(
-                nowMs = nanosToMs(now),
-                reportedMs = playhead.positionMs,
-                sampledAtMs = if (sampledAt > 0L) nanosToMs(sampledAt) else Double.NaN,
-                discontinuity = playhead.discontinuity,
-            )
+            clock.longValue = tick(playhead, now)
         }
         // Wait before requesting the next frame. Skipping work inside a hot frame
         // callback alone would still drive the window at the monitor refresh rate.
         delay(33L)
     }
 }
+
+private fun LyricClock.tick(playhead: LyricPlayhead, nowNanos: Long): Long {
+    val sampledAt = playhead.sampledAtNanos
+    return frame(
+        nowMs = nanosToMs(nowNanos),
+        reportedMs = playhead.positionMs,
+        sampledAtMs = if (sampledAt > 0L) nanosToMs(sampledAt) else Double.NaN,
+        discontinuity = playhead.discontinuity,
+    )
+}
+
+/** Often enough that a line changes on the beat; nothing is drawn unless it does. */
+private const val LINE_STEP_MS = 50L
 
 /** A frame time this close to [System.nanoTime] is on the same clock. */
 private const val SAME_CLOCK_NANOS = 250_000_000L
@@ -2087,7 +2108,7 @@ internal fun LyricsPanel(
             onDispose { release() }
         }
     }
-    val clock = rememberLyricClock(trackKey, playhead, lines, isPlaying, active)
+    val clock = rememberLyricClock(trackKey, playhead, lines, panelPlaying)
     val subReveal = rememberSubLyricsReveal(subLines, trackKey)
 
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }

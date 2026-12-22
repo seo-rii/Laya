@@ -54,6 +54,14 @@ class RadioAndVideoTest {
     }
 
     @Test
+    fun anOfficialSourceUploadRanksBetweenTheMusicVideoAndAFansCopy() = runBlocking {
+        val broadcast = official.copy(videoId = "broadcast", videoType = "OFFICIAL_SOURCE_MUSIC")
+        assertEquals(broadcast, YtMusicRepository.findVideo(song) { listOf(upload, broadcast) })
+        val pages = listOf(listOf(broadcast), listOf(official)).iterator()
+        assertEquals(official, YtMusicRepository.findVideo(song) { if (pages.hasNext()) pages.next() else emptyList() })
+    }
+
+    @Test
     fun aHistoryRowCanBeItsOwnVideoWhenConfirmedByTheVideoCatalogue() = runBlocking {
         val restored = song.copy(isVideo = false, videoType = null)
         val own = upload.copy(videoId = restored.videoId)

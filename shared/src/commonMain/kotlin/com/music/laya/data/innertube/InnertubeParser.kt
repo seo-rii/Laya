@@ -1245,7 +1245,7 @@ object InnertubeParser {
                 // The type survives localization, unlike a byline such as "417M views".
                 videoType = videoType,
                 isVideo = when (videoType) {
-                    "OMV", "UGC" -> true
+                    "OMV", "UGC", "OFFICIAL_SOURCE_MUSIC" -> true
                     "ATV" -> false
                     else -> byline.any { it.contains("views", ignoreCase = true) }
                 },

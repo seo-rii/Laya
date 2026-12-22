@@ -20,6 +20,18 @@ internal class RecordingIdentity(val song: Song) {
         }
     }
 
+    /** What [title] left out. When each side names something the other lacks, they are two tracks. */
+    private val droppedWords by lazy(LazyThreadSafetyMode.NONE) {
+        val raw = keyText(song.title)
+        val words = TrackMatcher.identityWords(raw) -
+            TrackMatcher.parseTitle(raw, song.artist).words.map(::foldLatinAccents).toSet()
+        // The year of a remaster says nothing about the recording.
+        if (remaster.containsMatchIn(raw)) words.filterNotTo(mutableSetOf()) { year.matches(it) } else words
+    }
+    private val creditWords by lazy(LazyThreadSafetyMode.NONE) {
+        TrackMatcher.identityWords((listOf(song.artist) + song.artists.map { it.name }).joinToString(" "))
+    }
+
     /** Charge each contributor, including a channel credited in two different scripts. */
     val artistKeys: Set<String> get() = names + ids.map { "id:$it" }
 
@@ -38,6 +50,11 @@ internal class RecordingIdentity(val song: Song) {
     fun sameRecording(other: RecordingIdentity): Boolean {
         if (song.videoId.isNotBlank() && song.videoId == other.song.videoId) return true
         if (title.isEmpty() || title != other.title) return false
+        // "Live at Wembley" is not "Live in Paris", nor "Queen - Song A" the same upload as "Queen - Song B".
+        val credits = creditWords + other.creditWords
+        val dropped = droppedWords - credits
+        val otherDropped = other.droppedWords - credits
+        if (!dropped.containsAll(otherDropped) && !otherDropped.containsAll(dropped)) return false
         val duration = TrackMatcher.secondsOf(song.durationText)
         val otherDuration = TrackMatcher.secondsOf(other.song.durationText)
         val drift = if (duration != null && otherDuration != null) abs(duration - otherDuration) else null
@@ -55,9 +72,21 @@ internal class RecordingIdentity(val song: Song) {
         private val topic = Regex("""\s*-\s*topic\b""", RegexOption.IGNORE_CASE)
         private val videoLabel = Regex("""\b(?:official (?:music )?video|official audio|lyrical video|full video|4k video|official m/?v)\b""", RegexOption.IGNORE_CASE)
 
+        private val featuring = Regex("""[(\[]\s*(?:feat|ft|featuring)\b[^()\[\]]*[)\]]""", RegexOption.IGNORE_CASE)
+        private val remaster = Regex("""\bremaster(?:ed)?\b""", RegexOption.IGNORE_CASE)
+        private val year = Regex("""(?:19|20)\d\d""")
+        private val instrumental = Regex("""\binst\b\.?""", RegexOption.IGNORE_CASE)
+        private val version = Regex("""\bver\b\.?""", RegexOption.IGNORE_CASE)
+
+        /** Without upload labels and guest credits, and with the usual abbreviations of a take spelled out. */
+        private fun keyText(raw: String): String = raw.replace(videoLabel, " ").replace(featuring, " ")
+            .replace(instrumental, "instrumental").replace(version, "version")
+
         fun titleKey(raw: String, artist: String = ""): String {
-            val parts = TrackMatcher.parseTitle(raw.replace(videoLabel, " "), artist)
-            if (parts.core.isEmpty()) return ""
+            val text = keyText(raw)
+            val parts = TrackMatcher.parseTitle(text, artist)
+            // "With You" and "(OK)" are nothing but a guest credit or an aside to the parser. Keep them whole.
+            if (parts.core.isEmpty()) return TrackMatcher.identityWords(text).joinToString(" ")
             return (listOf(foldLatinAccents(parts.core)) + parts.versions).joinToString(" ")
         }
 

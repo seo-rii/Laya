@@ -33,6 +33,36 @@ class QueueRecordingTest {
     }
 
     @Test
+    fun whatTheTitleKeyDropsStillTellsDifferentSongsApart() {
+        fun song(title: String, artist: String = "Singer") = Song(title, title, artist, null, durationText = "4:00")
+        fun same(a: String, b: String, artist: String = "Singer") =
+            QueueBuilder.isSameRecording(song(a, artist), song(b, artist))
+
+        // The channel is the uploader, so the parser keeps the artist and drops the songs.
+        assertFalse(same("Queen - Hammer To Fall (Live Aid 1985)", "Queen - We Are The Champions (Live Aid 1985)", "Live Aid"))
+        assertFalse(same("Παντελίδης - Σκούπισε (Live)", "Παντελίδης - Πυρκαγιά (Live)", "Pantelidis"))
+        assertFalse(same("Night (Live at Wembley)", "Night (Live in Paris)"))
+        assertFalse(same("Night (Alpha Remix)", "Night (Beta Remix)"))
+        assertFalse(same("Night (Part 1)", "Night (Part 2)"))
+        assertFalse(same("Night (Japanese Ver.)", "Night (English Ver.)"))
+        assertFalse(same("Night (Inst.)", "Night"))
+        assertTrue(same("Night (Inst.)", "Night (Instrumental)"))
+        assertTrue(same("Night (Live)", "Night (Live at Wembley)"))
+        assertTrue(same("Night (From \"Movie\")", "Night (feat. Guest)"))
+        assertTrue(same("Night | Movie | Label (Official Video)", "Night (From \"Movie\")"))
+        assertTrue(same("Night (2011 Remaster)", "Night - Remastered 2009"))
+        assertTrue(same("Night - Singer", "Night (From \"Movie\")"))
+    }
+
+    @Test
+    fun aTitleMadeOnlyOfPackagingWordsStillHasAnIdentity() {
+        val song = Song("a", "With You", "Singer", null, durationText = "4:00")
+        assertTrue(QueueBuilder.isSameRecording(song, song.copy(videoId = "b", title = "With You (Official Video)")))
+        assertFalse(QueueBuilder.isSameRecording(song, song.copy(videoId = "b", title = "With Or Without You")))
+        assertFalse(QueueBuilder.isSameRecording(song, song.copy(videoId = "b", title = "(OK)")))
+    }
+
+    @Test
     fun allCreditedArtistsCountRegardlessOfOrderOrScript() {
         val song = Song("a", "Мне", "林、뷔", null)
         assertTrue(QueueBuilder.isSameRecording(song, song.copy(videoId = "b", artist = "뷔 - Topic")))

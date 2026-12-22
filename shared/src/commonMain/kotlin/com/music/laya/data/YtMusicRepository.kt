@@ -606,11 +606,11 @@ object YtMusicRepository {
                 // History and queue rows can lose their video flag. Both players use a verified
                 // same-id hit to show the current upload's picture without replacing the track.
                 if (row.videoId == song.videoId) {
-                    if (row.isVideo || row.videoType == "OMV" || row.videoType == "UGC") return video
+                    if (row.isVideo || row.videoType in VIDEO_TYPES) return video
                     continue
                 }
                 val candidate = RecordingIdentity(video)
-                val official = video.videoType == "OMV"
+                val official = video.videoType == "OMV" || video.videoType == OFFICIAL_SOURCE
                 // A matching runtime alone must never vouch for a fan upload.
                 if (!wanted.sharesArtist(candidate) && !(official && wanted.sameRecording(candidate))) continue
                 // Use a shared channel to bridge an alias while retaining the normal
@@ -619,17 +619,25 @@ object YtMusicRepository {
                 val score = TrackMatcher.score(video, target)
                     ?: (if (sameChannel) TrackMatcher.score(video, target.copy(artist = video.artist)) else null)
                     ?: continue
-                val rank = (if (video.isLyricVideo()) 0 else 2) + (if (official) 1 else 0)
+                val rank = (if (video.isLyricVideo()) 0 else 3) + when (video.videoType) {
+                    "OMV" -> 2
+                    OFFICIAL_SOURCE -> 1
+                    else -> 0
+                }
                 if (rank > bestRank || rank == bestRank && score > bestScore) {
                     best = video
                     bestRank = rank
                     bestScore = score
                 }
             }
-            if (bestRank == 3) break
+            if (bestRank == 5) break
         }
         return best
     }
+
+    /** A label's or broadcaster's upload that is not the music video: ranked between that and a fan's. */
+    private const val OFFICIAL_SOURCE = "OFFICIAL_SOURCE_MUSIC"
+    private val VIDEO_TYPES = setOf("OMV", "UGC", OFFICIAL_SOURCE)
 
     /** An upload its title says is audio over a still picture, unless it also says it is a video. */
     internal fun Song.isStillPictureUpload(): Boolean =

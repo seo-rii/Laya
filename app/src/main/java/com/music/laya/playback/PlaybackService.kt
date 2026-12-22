@@ -2716,6 +2716,8 @@ class PlaybackService : MediaLibraryService() {
         // Drops a lossless search still running behind a source row, and any
         // stream already found for it — the listener just said "not that".
         QualityUpgrade.forget(song.videoId)
+        // YouTube's audio is what was asked for now, so what the search came to no longer explains it.
+        NerdStats.observeLossless(song.videoId, LosslessLookup())
         // "Upgrade quality" straight after a revert is a fresh request, not a
         // repeat: the cooldown silently swallowed it, and the track stayed on
         // Opus with nothing on screen to say why.

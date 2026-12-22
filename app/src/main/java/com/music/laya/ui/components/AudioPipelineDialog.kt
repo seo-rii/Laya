@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.music.laya.data.LosslessStatus
+import com.music.laya.data.sources.lossless.LosslessProvider
 import android.media.AudioFormat
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
@@ -855,7 +856,8 @@ private fun LosslessDetails(snapshot: NerdStats.Snapshot, onDismiss: () -> Unit)
     val lookup = lookups[id] ?: return
     val fallback by lookup.fallback.collectAsStateWithLifecycle()
     val racing by NerdStats.racingLossless.collectAsStateWithLifecycle()
-    val status = fallback?.visible(id in racing, snapshot.isLossless || snapshot.isDolbyAtmos) ?: return
+    val verifyAgain by remember { LosslessProvider.anyExpired }.collectAsStateWithLifecycle(false)
+    val status = fallback?.visible(id in racing, snapshot.isLossless || snapshot.isDolbyAtmos, verifyAgain) ?: return
     val label = when (status) {
         LosslessStatus.SEARCHING -> R.string.lossless_status_searching
         LosslessStatus.NO_MATCH -> R.string.lossless_status_no_match

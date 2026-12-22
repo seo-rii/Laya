@@ -8,6 +8,8 @@ import com.music.laya.platform.NetHttp
 import com.music.laya.platform.ioDispatcher
 import io.ktor.http.encodeURLParameter
 import kotlin.io.encoding.Base64
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -243,6 +245,9 @@ sealed class LosslessProvider(val id: String, val label: String, appVersion: Str
         const val userAgent: String = LOSSLESS_USER_AGENT
 
         val all: List<LosslessProvider> get() = listOf(Tidal, Qobuz)
+
+        /** Whether any provider's session ran out and waits to be verified again. */
+        val anyExpired: Flow<Boolean> get() = combine(all.map { it.session.expired }) { expired -> expired.any { it } }
 
         fun byId(id: String): LosslessProvider? = all.firstOrNull { it.id == id }
 

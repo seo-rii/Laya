@@ -111,6 +111,19 @@ class DesktopResolutionTest {
     }
 
     @Test
+    fun aVersionSwitchReportsApartFromThePlayingTrackAndEndsWithIt() = runBlocking {
+        val decks = DesktopDeckResolutions(this)
+        val playing = decks.current
+        val switch = DesktopResolution(playing)
+        switch.matches("video", source) { throw java.io.IOException("offline") }.await()
+        assertEquals(LosslessStatus.NETWORK_ERROR, switch.lossless.fallback.value)
+        assertNull(playing.lossless.fallback.value)
+        decks.replaceCurrent()
+        assertFalse(switch.isActive)
+        decks.current.cancel()
+    }
+
+    @Test
     fun retiredDeckCannotReplaceCurrentTrackBeforeClearCommandRuns() = runBlocking {
         val decks = DesktopDeckResolutions(this)
         try {

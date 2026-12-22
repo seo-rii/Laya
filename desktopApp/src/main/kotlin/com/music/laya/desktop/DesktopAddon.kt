@@ -475,13 +475,18 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
         while (true) {
             (quietUntilMs - System.currentTimeMillis()).takeIf { it > 0 }?.let { delay(it) }
 
-            val response = http.get(url) {
-                header("Accept", "application/json")
-                header("User-Agent", userAgent)
-                if (apiKey.isNotBlank()) {
-                    header("X-API-Key", apiKey)
-                    header("Authorization", "Bearer $apiKey")
+            val response = try {
+                http.get(url) {
+                    header("Accept", "application/json")
+                    header("User-Agent", userAgent)
+                    if (apiKey.isNotBlank()) {
+                        header("X-API-Key", apiKey)
+                        header("Authorization", "Bearer $apiKey")
+                    }
                 }
+            } catch (e: java.nio.channels.UnresolvedAddressException) {
+                // What being offline looks like here, and not an IOException.
+                throw java.io.IOException("The addon's address could not be found", e)
             }
             val code = response.status.value
             val wait = when {

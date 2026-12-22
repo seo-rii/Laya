@@ -28,10 +28,16 @@ enum class LosslessStatus {
     /** Safe to share even when the request URL, account or media ID contains credentials. */
     val diagnostic: String get() = "lossless=$name"
 
-    fun visible(searching: Boolean, fulfilled: Boolean): LosslessStatus? = when {
+    /**
+     * What to show for a lookup that ended here. [verifyAgain] is whether a source's session is expired now:
+     * its source is off from then on and reports nothing itself, and once it is verified again an old
+     * [VERIFY_AGAIN] asks for something already done.
+     */
+    fun visible(searching: Boolean, fulfilled: Boolean, verifyAgain: Boolean): LosslessStatus? = when {
         fulfilled -> null
         searching -> SEARCHING
-        else -> this
+        verifyAgain -> VERIFY_AGAIN
+        else -> takeUnless { it == VERIFY_AGAIN }
     }
 
     companion object {

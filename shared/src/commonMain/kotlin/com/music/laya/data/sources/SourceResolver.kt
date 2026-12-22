@@ -362,6 +362,9 @@ object SourceResolver {
         }
         // A source still searching when the budget ran out may have it: not a clean miss.
         val errored = failures.any || (found == null && !everyoneAnswered)
+        if (found == null && !everyoneAnswered && request is StreamRequest.Lossless && sources.any { it.kind.canServeLossless }) {
+            currentCoroutineContext()[LosslessLookup]?.note(LosslessStatus.NETWORK_ERROR)
+        }
         val (source, stream) = found ?: return DirectAnswer(null, errored = errored)
         TrackLog.d(
             TAG,

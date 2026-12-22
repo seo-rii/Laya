@@ -541,7 +541,8 @@ class DesktopPlaybackEngine(
         current?.takeIf { it.song.videoId == from.videoId }?.let { versionStreams[from.videoId] = it.stream }
         val kept = versionStreams[target.videoId]
         val t0 = System.currentTimeMillis()
-        val request = shownRequest()
+        // Ends with the track's own request, and keeps its lossless result apart: the other cut may never play.
+        val request = DesktopResolution(shownRequest())
         val reported = AtomicBoolean()
         fun finish(swapped: Boolean) {
             if (!reported.compareAndSet(false, true)) return

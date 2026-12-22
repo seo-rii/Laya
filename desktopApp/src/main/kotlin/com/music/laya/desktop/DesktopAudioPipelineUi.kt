@@ -4,6 +4,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.music.laya.data.LosslessStatus
 import com.music.laya.data.NerdStats
+import com.music.laya.data.sources.lossless.LosslessProvider
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +47,7 @@ internal fun DesktopAudioPipelineDialog(
     val upgradeMisses by NerdStats.upgradeMisses.collectAsState()
     val lookups by NerdStats.losslessLookups.collectAsState()
     val racing by NerdStats.racingLossless.collectAsState()
+    val verifyAgain by remember { LosslessProvider.anyExpired }.collectAsState(false)
     DesktopDialogPanel(onDismiss = onDismiss, maxWidth = 460) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text(
@@ -67,7 +70,7 @@ internal fun DesktopAudioPipelineDialog(
                 mediaId?.let { id ->
                     lookups[id]?.let { lookup ->
                         val fallback by lookup.fallback.collectAsState()
-                        fallback?.visible(id in racing, source?.isLossless == true || source?.isDolbyAtmos == true)?.let { status ->
+                        fallback?.visible(id in racing, source?.isLossless == true || source?.isDolbyAtmos == true, verifyAgain)?.let { status ->
                             PipelineRow(DesktopStrings["lossless", "Lossless"], DesktopStrings["lossless_status_${status.name.lowercase()}"])
                             Row(Modifier.padding(horizontal = 8.dp)) {
                                 if (status == LosslessStatus.VERIFY_AGAIN) {

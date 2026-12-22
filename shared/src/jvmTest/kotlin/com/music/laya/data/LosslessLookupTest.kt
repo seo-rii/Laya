@@ -31,9 +31,17 @@ class LosslessLookupTest {
         lookup.note(LosslessStatus.NO_MATCH)
         lookup.failed(IOException())
         val status = lookup.fallback.value
-        assertEquals(LosslessStatus.SEARCHING, status?.visible(searching = true, fulfilled = false))
-        assertEquals(LosslessStatus.NETWORK_ERROR, status?.visible(searching = false, fulfilled = false))
-        assertNull(status?.visible(searching = false, fulfilled = true))
+        assertEquals(LosslessStatus.SEARCHING, status?.visible(searching = true, fulfilled = false, verifyAgain = false))
+        assertEquals(LosslessStatus.NETWORK_ERROR, status?.visible(searching = false, fulfilled = false, verifyAgain = false))
+        assertNull(status?.visible(searching = false, fulfilled = true, verifyAgain = true))
+    }
+
+    @Test
+    fun `verifying again is asked for exactly while a session is expired`() {
+        assertNull(LosslessStatus.VERIFY_AGAIN.visible(searching = false, fulfilled = false, verifyAgain = false))
+        for (status in listOf(LosslessStatus.NO_MATCH, LosslessStatus.VERIFY_AGAIN)) {
+            assertEquals(LosslessStatus.VERIFY_AGAIN, status.visible(searching = false, fulfilled = false, verifyAgain = true))
+        }
     }
 
     @Test

@@ -787,6 +787,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             YtMusicRepository.rate(videoId, status).fold(
                 onSuccess = {
                     if (owner != listenerKey()) return@fold
+                    if (status == LikeStatus.LIKE) LikedDownloads.liked(getApplication(), videoId)
                     LikedDownloads.likesChanged()
                     // Liked Music is now out of date either way.
                     libraryStale = true
@@ -3716,11 +3717,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         authStore.upsertSession(updated)
         authStore.select(accountId, profile.profileId)
         _googleAccounts.value = authStore.sessions
-        _activeAccountId.value = accountId
-        _activeProfileId.value = profile.profileId
+        // Request signing first: whoever watches the active identity (liked downloads) asks for its music at
+        // once, and must not get the previous listener's under the new one's name.
         authStore.cookie = updated.cookie
         Innertube.cookie = updated.cookie
         Innertube.selectChannel(profile.pageId, profile.dataSyncId, profile.authUser)
+        _activeAccountId.value = accountId
+        _activeProfileId.value = profile.profileId
         _selectedChannelKey.value = profile.profileId
         _selectedChannelName.value = profile.name
         StreamResolver.onSessionChanged()

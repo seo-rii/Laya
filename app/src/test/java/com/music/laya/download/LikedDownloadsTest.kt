@@ -6,6 +6,7 @@ import org.junit.Test
 import org.junit.Assert.assertEquals
 import com.music.laya.data.YtMusicRepository.SongPage
 import com.music.laya.data.model.Song
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
 
 class LikedDownloadsTest {
@@ -57,5 +58,34 @@ class LikedDownloadsTest {
             active = false
             SongPage(listOf(track("a")), null)
         }) { error("A stale response must not start a download") }
+    }
+
+    @Test
+    fun aDeletedDownloadStaysDeletedUntilTheSongIsLikedAgain() {
+        val settings = MapSettings()
+        val record = LikedDownloadRecord(settings)
+        assertTrue(record.wanted("me", "a"))
+        record.deleted("me", "a")
+        record.deleted("me", "b")
+        assertFalse(LikedDownloadRecord(settings).wanted("me", "a"))
+        assertTrue(record.wanted("someone else", "a"))
+        record.liked("me", "a")
+        assertTrue(record.wanted("me", "a"))
+        assertFalse(record.wanted("me", "b"))
+        record.reset("me")
+        assertTrue(record.wanted("me", "b"))
+    }
+
+    @Test
+    fun aVideoSavedAsItsSongIsFoundAndDeletedUnderEitherId() {
+        val record = LikedDownloadRecord(MapSettings())
+        assertEquals("video", record.savedId("video"))
+        record.savedAs("video", "song")
+        assertEquals("song", record.savedId("video"))
+        // Downloads lists the file as the song, so that is the id a deletion arrives with.
+        record.deleted("me", "song")
+        assertFalse(record.wanted("me", "video"))
+        record.liked("me", "video")
+        assertTrue(record.wanted("me", "video"))
     }
 }

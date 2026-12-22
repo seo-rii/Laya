@@ -3467,7 +3467,11 @@ class PlaybackService : MediaLibraryService() {
             profile == store.activeProfileId && LikeState.overrides.value[videoId] == target
         favoriteActionJob = scope.launch {
             YtMusicRepository.rate(videoId, target)
-                .onSuccess { if (stillCurrent()) com.music.laya.download.LikedDownloads.likesChanged() }
+                .onSuccess {
+                    if (!stillCurrent()) return@onSuccess
+                    if (target == LikeStatus.LIKE) com.music.laya.download.LikedDownloads.liked(this@PlaybackService, videoId)
+                    com.music.laya.download.LikedDownloads.likesChanged()
+                }
                 .onFailure {
                     if (!stillCurrent()) return@onFailure
                     LikeState.set(videoId, previous)

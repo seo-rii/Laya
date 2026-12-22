@@ -205,7 +205,9 @@ object Downloads {
             return EnqueueResult.SKIPPED
         }
         synchronized(lock) {
-            if (id in pending || id in running) {
+            // A cancelled transfer keeps its claim until its worker lets go. Asked for again
+            // meanwhile, the track waits for that rather than being taken for a duplicate.
+            if (id in pending || (id in running && running[id]?.isCancelled != true)) {
                 // A manual tap takes ownership even if this transfer began automatically.
                 if (ticket == null) automatic.remove(id)
                 return EnqueueResult.SKIPPED
@@ -268,6 +270,17 @@ object Downloads {
      */
     fun cancel(videoId: String) {
         cancelIfOwned(videoId, null)
+    }
+
+    /** The system stopped the service: nothing left can run, and each row says so rather than vanishing. */
+    internal fun interrupt() {
+        val waiting = _active.value.filterValues { it is DownloadState.Queued || it is DownloadState.Running }.keys
+        val jobs = synchronized(lock) {
+            waiting.forEach { pending.remove(it); automatic.remove(it) }
+            running.values.filterNotNull()
+        }
+        jobs.forEach { it.cancel() }
+        waiting.forEach { fail(it, "Downloads can't start right now") }
     }
 
     internal suspend fun cancelAutomatic(videoId: String, ticket: Any) {
@@ -368,6 +381,7 @@ object Downloads {
         val uri = _saved.value[videoId]?.toUri() ?: return@withContext false
         val deleted = DownloadStore.delete(context, uri)
         forget(videoId)
+        LikedDownloads.deleted(context, videoId)
         deleted
     }
 
@@ -619,6 +633,8 @@ object Downloads {
             ?.let(::File)
             ?.lastModified()
             ?.takeIf { it > 0 }
+        // An adopted file arrives with neither; what was learned when it was written still holds.
+        val known = _savedMetadata.value[fetched.videoId]?.takeIf { it.uri == uri.toString() }
         val existingAdded = ids.firstNotNullOfOrNull { _savedMetadata.value[it]?.dateAddedSeconds }
         val dateAddedSeconds = resolvedDownloadDates(existingAdded, fileModifiedMillis).first
             ?: System.currentTimeMillis() / 1_000
@@ -639,11 +655,11 @@ object Downloads {
             videoId = fetched.videoId,
             title = fetched.title,
             artist = fetched.artist,
-            thumbnailUrl = savedArtwork ?: artworkUri ?: fetched.thumbnailUrl,
+            thumbnailUrl = savedArtwork ?: artworkUri ?: known?.thumbnailUrl ?: fetched.thumbnailUrl,
             durationText = fetched.durationText,
             albumName = album,
             uri = uri.toString(),
-            downloadFormat = downloadFormat,
+            downloadFormat = downloadFormat ?: known?.downloadFormat,
             dateAddedSeconds = dateAddedSeconds,
         )
         record(
@@ -832,7 +848,7 @@ object Downloads {
      * [cancel] for it would quietly do nothing.
      */
     internal fun takeNext(): Song? = synchronized(lock) {
-        val entry = pending.entries.firstOrNull() ?: return null
+        val entry = pending.entries.firstOrNull { it.key !in running } ?: return null
         pending.remove(entry.key)
         running[entry.key] = null
         entry.value
@@ -853,7 +869,7 @@ object Downloads {
         synchronized(lock) {
             if (running[videoId] !== job) return
             running.remove(videoId)
-            automatic.remove(videoId)
+            if (videoId !in pending) automatic.remove(videoId)
         }
     }
 
@@ -928,8 +944,10 @@ object Downloads {
                 val youtube = youtubeRoute(plan.track, AppSettings.downloadQuality.value)
                 transfer(context, song, Prepared(plan.videoId, plan.track, youtube, alreadyAt = null))
             }
+            LikedDownloads.savedAs(context, id, plan.track.videoId)
         } catch (e: CancellationException) {
-            clear(id)
+            // Unless it has been asked for again since, and the state is the new request's.
+            if (synchronized(lock) { id !in pending }) clear(id)
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "download failed for $id: ${e.message}", e)

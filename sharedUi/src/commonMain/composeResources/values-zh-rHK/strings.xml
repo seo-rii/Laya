@@ -305,6 +305,11 @@
     <string name="download_quality_dialog_subtitle">適用於儲存在此裝置上的檔案</string>
     <string name="download_quality_subtitle">無論何種網路連線，每首曲目均為%1$s</string>
     <string name="download_wifi_only">僅透過 Wi-Fi 下載</string>
+    <string name="download_likes">自動下載喜歡的歌曲</string>
+    <string name="download_likes_summary">包括此資料中已喜歡的歌曲，並遵循上方的下載網絡設定。關閉後會保留已儲存的檔案。</string>
+    <string name="audio_cache_retention">清除未使用的快取音訊的期限</string>
+    <string name="audio_cache_retention_summary">每天以及變更設定時檢查。會保留下載內容和正在播放的歌曲。</string>
+    <string name="audio_cache_days">%1$d 天</string>
     <string name="downloads">下載內容</string>
     <string name="enable">啟用</string>
     <string name="enable_high_performance_confirmation">僅當 Laya 的電量使用設定為“不受限制”時才啟用。裝置發熱或電量不足時，Android 仍可能限制重新整理率。</string>

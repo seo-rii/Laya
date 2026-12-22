@@ -312,6 +312,11 @@
     <string name="download_quality_dialog_subtitle">สำหรับไฟล์ที่เก็บไว้ในอุปกรณ์นี้</string>
     <string name="download_quality_subtitle">%1$s ต่อแทร็ก ไม่ว่าการเชื่อมต่อจะเป็นแบบใด</string>
     <string name="download_wifi_only">ดาวน์โหลดผ่าน Wi-Fi เท่านั้น</string>
+    <string name="download_likes">ดาวน์โหลดเพลงที่ถูกใจโดยอัตโนมัติ</string>
+    <string name="download_likes_summary">รวมเพลงที่ถูกใจไว้แล้วในโปรไฟล์นี้ ใช้การตั้งค่าเครือข่ายสำหรับดาวน์โหลดด้านบน เมื่อปิดแล้วไฟล์ที่บันทึกไว้จะยังอยู่</string>
+    <string name="audio_cache_retention">ลบเสียงในแคชที่ไม่ได้ใช้หลังจาก</string>
+    <string name="audio_cache_retention_summary">ตรวจสอบทุกวันและเมื่อมีการเปลี่ยนแปลง โดยเก็บไฟล์ดาวน์โหลดและเพลงที่กำลังเล่นไว้</string>
+    <string name="audio_cache_days">%1$d วัน</string>
     <string name="downloads">การดาวน์โหลด</string>
     <string name="enable">เปิดใช้งาน</string>
     <string name="enable_high_performance_confirmation">เปิดใช้งานเฉพาะเมื่อการใช้แบตเตอรี่ของ Laya ตั้งเป็นไม่จำกัด Android ยังสามารถจำกัดอัตรารีเฟรชเมื่ออุปกรณ์ร้อนหรือแบตเตอรี่ต่ำ</string>

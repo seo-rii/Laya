@@ -312,6 +312,11 @@
     <string name="download_quality_dialog_subtitle">Untuk file yang disimpan di perangkat ini</string>
     <string name="download_quality_subtitle">%1$s per trek, apa pun koneksinya</string>
     <string name="download_wifi_only">Unduh hanya lewat Wi-Fi</string>
+    <string name="download_likes">Unduh lagu yang disukai secara otomatis</string>
+    <string name="download_likes_summary">Termasuk lagu yang sudah disukai di profil ini. Menggunakan pengaturan jaringan unduhan di atas. File tersimpan tetap ada saat opsi ini dimatikan.</string>
+    <string name="audio_cache_retention">Hapus audio cache yang tidak dipakai setelah</string>
+    <string name="audio_cache_retention_summary">Diperiksa setiap hari dan saat diubah. Unduhan dan lagu yang sedang diputar tetap disimpan.</string>
+    <string name="audio_cache_days">%1$d hari</string>
     <string name="downloads">Unduhan</string>
     <string name="enable">Aktifkan</string>
     <string name="enable_high_performance_confirmation">Aktifkan hanya jika penggunaan baterai Laya diatur ke Tidak Dibatasi. Android tetap dapat membatasi refresh rate saat perangkat panas atau baterai lemah.</string>

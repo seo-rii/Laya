@@ -313,6 +313,11 @@
     <string name="download_quality_dialog_subtitle">Pour les fichiers conservés sur cet appareil</string>
     <string name="download_quality_subtitle">%1$s par piste, quelle que soit la connexion</string>
     <string name="download_wifi_only">Télécharger uniquement en Wi-Fi</string>
+    <string name="download_likes">Télécharger automatiquement les titres aimés</string>
+    <string name="download_likes_summary">Inclut les titres déjà aimés de ce profil. Utilise le réglage réseau des téléchargements ci-dessus. La désactivation conserve les fichiers enregistrés.</string>
+    <string name="audio_cache_retention">Supprimer l’audio en cache inutilisé après</string>
+    <string name="audio_cache_retention_summary">Vérifie chaque jour et à chaque modification. Conserve les téléchargements et le titre en cours.</string>
+    <string name="audio_cache_days">%1$d jours</string>
     <string name="downloads">Téléchargements</string>
     <string name="enable">Activer</string>
     <string name="enable_high_performance_confirmation">Activez-le seulement si l'utilisation de la batterie de Laya est réglée sur Illimitée. Android peut tout de même limiter le taux de rafraîchissement lorsque l'appareil est chaud ou en manque d'énergie.</string>

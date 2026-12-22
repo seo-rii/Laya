@@ -292,6 +292,11 @@
     <string name="download_quality_dialog_subtitle">এই ডিভাইসে রাখা ফাইলের জন্য</string>
     <string name="download_quality_subtitle">প্রতি গানে %1$s, কানেকশন যা-ই হোক</string>
     <string name="download_wifi_only">শুধু Wi-Fi-তে ডাউনলোড করুন</string>
+    <string name="download_likes">পছন্দের গান স্বয়ংক্রিয়ভাবে ডাউনলোড করুন</string>
+    <string name="download_likes_summary">এই প্রোফাইলের আগের পছন্দগুলোও অন্তর্ভুক্ত। উপরের ডাউনলোড নেটওয়ার্ক সেটিং ব্যবহার করে। এটি বন্ধ করলেও সংরক্ষিত ফাইল থেকে যায়।</string>
+    <string name="audio_cache_retention">অব্যবহৃত ক্যাশ করা অডিও সরান</string>
+    <string name="audio_cache_retention_summary">প্রতিদিন এবং পরিবর্তনের সময় যাচাই করে। ডাউনলোড ও চলমান গান রেখে দেয়।</string>
+    <string name="audio_cache_days">%1$d দিন</string>
     <string name="downloads">ডাউনলোড</string>
     <string name="enable">চালু করুন</string>
     <string name="enable_high_performance_confirmation">Laya-এর ব্যাটারি ব্যবহার Unrestricted-এ সেট থাকলে তবেই চালু করুন। ডিভাইস গরম হলে বা চার্জ কম থাকলে Android তখনও রিফ্রেশ রেট কমিয়ে দিতে পারে।</string>

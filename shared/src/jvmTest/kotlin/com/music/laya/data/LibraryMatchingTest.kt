@@ -22,6 +22,16 @@ class LibraryMatchingTest {
     }
 
     @Test
+    fun consonantsMatchHoweverTheKeyboardWritesThem() {
+        assertTrue(libraryMatches("별 속으로", "ㅄ"))
+        assertTrue(libraryMatches("값진 하루 사이", "ㄱㅈㅎㄹㅅㅇ"))
+        assertTrue(libraryMatches("나는 하늘", "ㄴㄶ"))
+        assertFalse(libraryMatches("별 속으로", "ㄳ"))
+        assertEquals('ㅋ', libraryIndex("ㅋㅋㅋ"))
+        assertTrue(libraryMatches("ㅋㅋㅋ 송", "ㅋㅋㅋㅅ"))
+    }
+
+    @Test
     fun usesIdsDirectlyAndLooksUpOnlyExternalMetadata() = runBlocking {
         val account = Song("abcdef12345", "봄날", "뷔", null)
         val local = account.copy(videoId = "content://device/42")

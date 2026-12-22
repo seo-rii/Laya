@@ -1937,6 +1937,8 @@ private fun LayaApp(
                     isNext = false,
                 )
                 val queued = song.copy(
+                    // The row's place in the playlist it was picked from, not in the one playing.
+                    setVideoId = null,
                     radioName = current?.radioName,
                     playbackSource = current?.playbackSource ?: queueLabel,
                     playbackSourceType = current?.playbackSourceType ?: PlaybackSourceType.QUEUE,
@@ -1967,6 +1969,8 @@ private fun LayaApp(
                     isNext = true,
                 )
                 val queued = song.copy(
+                    // The row's place in the playlist it was picked from, not in the one playing.
+                    setVideoId = null,
                     radioName = current?.radioName,
                     playbackSource = current?.playbackSource ?: queueLabel,
                     playbackSourceType = current?.playbackSourceType ?: PlaybackSourceType.QUEUE,
@@ -2089,6 +2093,7 @@ private fun LayaApp(
                         at,
                         toAdd.map {
                             it.copy(
+                                setVideoId = null,
                                 radioName = current?.radioName,
                                 playbackSource = current?.playbackSource ?: queueLabel,
                                 playbackSourceType = current?.playbackSourceType

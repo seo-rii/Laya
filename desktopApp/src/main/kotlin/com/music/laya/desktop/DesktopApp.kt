@@ -1209,7 +1209,8 @@ fun LayaDesktopApp() {
             )
             return
         }
-        val queued = canonicalSong(song).copy(radioName = liveQueue.current?.radioName)
+        // The row's place in the playlist it was picked from says nothing about the one playing.
+        val queued = canonicalSong(song).copy(radioName = liveQueue.current?.radioName, setVideoId = null)
             .withSource(currentQueueSource())
         liveQueue = liveQueue.enqueue(queued, playNext = next)
         saveQueue()
@@ -1789,7 +1790,8 @@ fun LayaDesktopApp() {
                 }.distinctBy { it.videoId }
                 // Resolve the whole selection before changing any playlist. Never send local ids.
                 if (owner != playlistSession()) return@launch
-                val existing = YtMusicRepository.playlistEntries(playlist.browseId).getOrThrow()
+                // Only to leave out duplicates: an empty playlist, or one too long to read whole, still takes tracks.
+                val existing = YtMusicRepository.allSongs(playlist.browseId).getOrNull().orEmpty()
                     .mapTo(HashSet()) { it.videoId }
                 val missing = resolved.filterNot { it.videoId in existing }
                 if (missing.isEmpty()) {
@@ -3673,6 +3675,8 @@ fun LayaDesktopApp() {
                 // Tied to the account it was fetched for: the liked set is one shared map, and a
                 // sync still running after a switch would seed it with a stranger's likes.
                 page.likedContinuation?.let { token ->
+                    val likedBefore = likedIds
+                    val dislikedBefore = dislikedIds
                     likedSyncJob = scope.launch {
                         val extra = HashSet<String>()
                         DesktopSearchClient.syncLikedSongs(token, { syncingFor == playlistSession() }) { songs ->
@@ -3684,6 +3688,9 @@ fun LayaDesktopApp() {
                             ))
                         }
                         if (syncingFor != playlistSession()) return@launch
+                        // A like taken back while the pages were read must not return with them.
+                        extra -= likedBefore - likedIds
+                        extra -= dislikedIds - dislikedBefore
                         if (!likedIds.containsAll(extra)) {
                             likedIds = likedIds + extra
                             withContext(Dispatchers.IO) { persistence.saveLikedIds(likedIds) }

@@ -26,6 +26,7 @@ import com.music.laya.data.model.NOTIFICATION_ART_PX
 import com.music.laya.data.model.PLAYER_ART_PX
 import com.music.laya.data.model.ROW_ART_PX
 import com.music.laya.data.model.artworkAt
+import com.music.laya.data.settings.AppSettings
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -95,7 +96,8 @@ internal object MediaWidgetArt {
         cornerRadiusPx: Float,
     ): Bitmap {
         peek(key, widthPx, heightPx, bandPx)?.let { return it }
-        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx) }
+        val colored = AppSettings.colorBackground.value
+        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx, colored) }
 
         val cover = if (isCoolingOff(key)) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
         // A cover that was asked for and didn't arrive is a failure, not an
@@ -117,7 +119,7 @@ internal object MediaWidgetArt {
         // untouched.
         val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
         canvas.blurBottom(composed, blurRegion, bandPx)
-        canvas.scrimBottom(bandPx)
+        canvas.scrimBottom(bandPx, if (colored) cover.tint() else 0)
 
         val rounded = composed.withRoundedCorners(cornerRadiusPx)
         composed.recycle()
@@ -202,6 +204,7 @@ internal object MediaWidgetArt {
         radiusPx: Float = heightPx / 2f,
     ): Bitmap {
         key?.let { peekPill(it, widthPx, heightPx, radiusPx) }?.let { return it }
+        val colored = AppSettings.colorBackground.value
         val cover = if (key == null || isCoolingOff(key)) null else loadArtwork(context, artworkUrl, ROW_ART_PX)
         val failed = cover == null && !artworkUrl.isNullOrBlank()
         if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
@@ -233,6 +236,7 @@ internal object MediaWidgetArt {
             )
             small.recycle()
         }
+        val tint = if (colored) cover.tint() else 0
         // Heavier than the player's 6–30%: that backdrop carries large type,
         // this one a 16sp title and thin glyphs, over sleeves that can be white.
         canvas.drawRect(
@@ -243,7 +247,9 @@ internal object MediaWidgetArt {
             Paint().apply {
                 shader = LinearGradient(
                     0f, 0f, 0f, heightPx.toFloat(),
-                    0x40000000, 0x70000000, Shader.TileMode.CLAMP,
+                    if (tint == 0) 0x40000000 else 0xA0000000.toInt() or tint,
+                    if (tint == 0) 0x70000000 else 0xCE000000.toInt() or tint,
+                    Shader.TileMode.CLAMP,
                 )
             },
         )
@@ -252,7 +258,7 @@ internal object MediaWidgetArt {
         // the home screen rather than being pasted over it.
         val rounded = composed.withRoundedCorners(radiusPx, PILL_ALPHA)
         composed.recycle()
-        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx, radiusPx), rounded)
+        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx, radiusPx, colored), rounded)
         return rounded
     }
 
@@ -260,8 +266,8 @@ internal object MediaWidgetArt {
     fun peekPill(key: String, widthPx: Int, heightPx: Int, radiusPx: Float = heightPx / 2f): Bitmap? =
         composites[pillKey(key, widthPx, heightPx, radiusPx)]?.takeIf { !it.isRecycled }
 
-    private fun pillKey(key: String, widthPx: Int, heightPx: Int, radiusPx: Float) =
-        "pill|$key|$widthPx|$heightPx|$radiusPx"
+    private fun pillKey(key: String, widthPx: Int, heightPx: Int, radiusPx: Float, colored: Boolean = AppSettings.colorBackground.value) =
+        "pill|$key|$widthPx|$heightPx|$radiusPx|$colored"
 
     /** Drops every remembered composite — the last widget has just been removed. */
     fun clear() {
@@ -292,8 +298,15 @@ internal object MediaWidgetArt {
         return false
     }
 
-    private fun cacheKey(key: String, widthPx: Int, heightPx: Int, bandPx: Int) =
-        "$key|$widthPx|$heightPx|$bandPx"
+    private fun cacheKey(key: String, widthPx: Int, heightPx: Int, bandPx: Int, colored: Boolean = AppSettings.colorBackground.value) =
+        "$key|$widthPx|$heightPx|$bandPx|$colored"
+
+    private fun Bitmap?.tint(): Int {
+        val cover = this ?: return 0
+        return widgetTint(IntArray(64) { i ->
+            cover.getPixel((i % 8 * 2 + 1) * cover.width / 16, (i / 8 * 2 + 1) * cover.height / 16)
+        })
+    }
 
     // ---- artwork ----
 
@@ -607,7 +620,7 @@ internal object MediaWidgetArt {
      * panel being avoided. Weighted towards the very bottom so the artwork keeps
      * as much of its own brightness as it can.
      */
-    private fun Canvas.scrimBottom(bandPx: Int) {
+    private fun Canvas.scrimBottom(bandPx: Int, tint: Int) {
         val top = (height - bandPx * SCRIM_SCALE).coerceAtLeast(0f)
         drawRect(
             0f,
@@ -617,7 +630,8 @@ internal object MediaWidgetArt {
             Paint().apply {
                 shader = LinearGradient(
                     0f, top, 0f, height.toFloat(),
-                    intArrayOf(Color.TRANSPARENT, 0x40000000, 0xB8000000.toInt()),
+                    if (tint == 0) intArrayOf(Color.TRANSPARENT, 0x40000000, 0xB8000000.toInt())
+                    else intArrayOf(tint, 0xA0000000.toInt() or tint, 0xEA000000.toInt() or tint),
                     floatArrayOf(0f, 0.45f, 1f),
                     Shader.TileMode.CLAMP,
                 )

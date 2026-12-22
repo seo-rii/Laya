@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -4433,7 +4434,15 @@ private fun LayaApp(
                 // Composed ahead of the player, so the player's own handlers —
                 // the lyrics and the queue putting themselves away first — are
                 // newer and are asked before this one.
-                BackHandler(enabled = !reducePlayerMotion) { playerSheetMotion.close() }
+                PredictiveBackHandler(enabled = !reducePlayerMotion) { progress ->
+                    try {
+                        progress.collect { event -> playerSheetMotion.previewBack(event.progress) }
+                        playerSheetMotion.close()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        playerSheetMotion.cancelBackPreview()
+                        throw cancelled
+                    }
+                }
                 // Keeps a sheet still "settling" after a lyrics or queue
                 // scroll from taking the next touch meant for that list.
                 // See [PlayerSheetMotion.attachWindow].

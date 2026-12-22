@@ -144,6 +144,14 @@ val TAB_ICON_LABEL_GAP = 2.dp
 /** How far a sideways drag must carry (of the bar's width) to change the track, as Melo's. */
 private const val TRACK_SWIPE_FRACTION = 0.25f
 
+/** A quick, deliberate flick also works on a tablet. Ignore a fast reversal towards the start. */
+internal fun skipOnRelease(distanceDp: Float, widthDp: Float, velocityDp: Float, idleMs: Long = 0L): Boolean {
+    if (widthDp <= 0f || abs(distanceDp) < 32f) return false
+    // drag() only reports movement. A pause before lifting leaves the last flick in the tracker.
+    if (idleMs in 0L..80L && abs(velocityDp) >= 700f) return sign(velocityDp) == sign(distanceDp)
+    return abs(distanceDp) >= widthDp * TRACK_SWIPE_FRACTION
+}
+
 /** The finger travel a track swipe resists over before the bar breaks free and follows it. */
 private val TRACK_SWIPE_TENSION = 100.dp
 
@@ -259,9 +267,13 @@ fun Modifier.miniPlayerGestures(
             if (!vertical) {
                 // Melo's swipe: the bar resists over the first [TRACK_SWIPE_TENSION] (showing at most
                 // [TRACK_SWIPE_TENSION_TRAVEL] of it), ticks as it breaks free, then follows the finger.
-                // Let go past a quarter of the bar's width and it flies out, the track changes, and it
+                // Let go after a quarter of the width or a fast flick and it flies out, the track changes, and it
                 // comes back in from the other side; short of that it springs home.
+                val tracker = VelocityTracker()
+                tracker.addPointerInputChange(down)
+                tracker.addPointerInputChange(slopped)
                 var dragged = slopped.position.x - down.position.x
+                var lastHorizontalMove = slopped.uptimeMillis
                 var free = false
                 fun follow() {
                     val target = if (free) dragged else {
@@ -278,7 +290,10 @@ fun Modifier.miniPlayerGestures(
                 follow()
                 // Read before consuming: a consumed change reports no movement.
                 val finished = drag(pointer) { change ->
-                    dragged += change.positionChange().x
+                    tracker.addPointerInputChange(change)
+                    val delta = change.positionChange().x
+                    if (delta != 0f) lastHorizontalMove = change.uptimeMillis
+                    dragged += delta
                     change.consume()
                     if (!free && abs(dragged) >= tension) {
                         free = true
@@ -288,8 +303,13 @@ fun Modifier.miniPlayerGestures(
                         follow()
                     }
                 }
-                val threshold = size.width * TRACK_SWIPE_FRACTION
-                val crossed = finished && abs(dragged) > threshold
+                val crossed = finished && skipOnRelease(
+                    dragged / density,
+                    size.width / density,
+                    tracker.calculateVelocity().x.coerceIn(-maxVelocity, maxVelocity) / density,
+                    idleMs = currentEvent.changes.firstOrNull { it.id == pointer }
+                        ?.uptimeMillis?.minus(lastHorizontalMove) ?: Long.MAX_VALUE,
+                )
                 if (!crossed || currentLocked) {
                     if (crossed) currentOnBlocked()
                     scope.launch { slide.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }
@@ -299,8 +319,12 @@ fun Modifier.miniPlayerGestures(
                 val exit = if (next) -size.width.toFloat() else size.width.toFloat()
                 scope.launch {
                     slide.animateTo(exit, tween(160, easing = FastOutSlowInEasing))
-                    if (next) currentOnNext() else currentOnPrevious()
-                    slide.snapTo(-exit * 0.6f)
+                    if (currentLocked) {
+                        currentOnBlocked()
+                    } else {
+                        if (next) currentOnNext() else currentOnPrevious()
+                        slide.snapTo(-exit * 0.6f)
+                    }
                     slide.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
                 }
                 return@awaitEachGesture

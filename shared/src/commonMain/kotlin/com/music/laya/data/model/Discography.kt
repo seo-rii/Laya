@@ -25,9 +25,13 @@ data class ReleaseInfo(
 private val datePattern = Regex("""(?<!\d)((?:19|20)\d{2})(?:[-./年년]\s*(1[0-2]|0?[1-9])(?:[-./月월]\s*(3[01]|[12]\d|0?[1-9]))?)?(?!\d)""")
 // JVM word boundaries default to ASCII on recent JDKs. Match whole release labels in any script.
 private fun releaseLabel(labels: String) = Regex("""(?:^|[^\p{L}\p{N}])(?:$labels)(?![\p{L}\p{N}])""")
-private val album = releaseLabel("albums?|álbum(?:es)?|альбомы?|アルバム|정규|앨범|专辑|專輯")
-private val single = releaseLabel("singles?|синглы?|シングル|싱글|单曲|單曲")
-private val ep = releaseLabel("eps?|мини-альбом|미니 앨범|迷你专辑|迷你專輯")
+private val album = releaseLabel(
+    "albums?|álbum(?:es|ns)?|alben|albumy|albüm(?:ler)?|альбомы?|アルバム|정규|앨범|专辑|專輯|đĩa nhạc|อัลบั้ม|एल्बम|অ্যালবাম|אלבום|אלבומים",
+)
+private val single = releaseLabel(
+    "singles?|singolo|singoli|single'lar|singl[ei]|синглы?|シングル|싱글|单曲|單曲|đĩa đơn|ซิงเกิล|सिंगल|সিঙ্গেল|סינגל|סינגלים",
+)
+private val ep = releaseLabel("eps?|мини-альбом|미니 앨범|迷你专辑|迷你專輯|ईपी|ইপি")
 private val deluxeEdition = Regex("""\bdeluxe\b|디럭스|デラックス|豪华版|豪華版""")
 private val editionSuffix = Regex(
     """\s*(?:[-–—]\s*|[(\[]\s*)(?:explicit|clean|deluxe|standard|expanded)(?:\s+(?:edition|version))?\s*[)\]]?\s*$""",
@@ -108,10 +112,9 @@ class Discography(sections: List<HomeShelf>) {
         }
         otherSections = other
         for (shelf in catalogue) {
-            // "Singles & EPs" alone cannot tell us which of the two a card is.
-            val heading = normalizeMusicText(shelf.title)
-            val fallback = if (single.containsMatchIn(heading) && ep.containsMatchIn(heading)) null
-                else releaseInfo("", heading).kind
+            // Only an album shelf says what its cards are: the other one mixes singles and EPs, and
+            // several languages head it with just one of the two.
+            val fallback = releaseInfo("", shelf.title).kind?.takeIf { it == ReleaseKind.ALBUM }
             for (card in shelf.items) {
                 val id = card.browseId ?: continue
                 val info = card.release ?: releaseInfo(card.title, card.subtitle)

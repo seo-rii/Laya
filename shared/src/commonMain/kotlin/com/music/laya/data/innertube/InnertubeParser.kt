@@ -704,6 +704,9 @@ object InnertubeParser {
     private val VERSION_HEADINGS = setOf(
         "other versions", "other editions", "다른 버전", "その他のバージョン", "其他版本",
         "другие версии", "otras versiones", "autres versions", "andere versionen",
+        "weitere versionen", "他のバージョン", "altre versioni", "outras versões", "inne wersje",
+        "diğer versiyonlar", "các phiên bản khác", "versi lainnya", "เวอร์ชันอื่นๆ", "अन्य वर्शन",
+        "অন্য সংস্করণগুলি", "גרסאות אחרות",
     )
 
     /**

@@ -70,6 +70,37 @@ class DiscographyTest {
     }
 
     @Test
+    fun anAliasIsRecognisedWhenTheCarouselAlsoShowsACollaboration() = runBlocking {
+        val carousel = shelf.copy(items = listOf(
+            preview.copy(browseId = "MPREown", artistId = "UCalias"),
+            preview.copy(browseId = "MPREcollab", artistId = "UCfriend"),
+        ))
+        val page = YtMusicRepository.discographyShelf(carousel, setOf("UCpage")) {
+            grid(((1..4).map { card("MPRE$it", artistId = "UCalias") } +
+                card("MPREcompilation", artistId = "UClabel") + card("MPREuncredited")).joinToString(","), "")
+        }
+        assertEquals(
+            setOf("MPREown", "MPRE1", "MPRE2", "MPRE3", "MPRE4", "MPREuncredited"),
+            page.items.map { it.browseId }.toSet(),
+        )
+    }
+
+    @Test
+    fun compilationsUnderSomeoneElsesNameAreLeftOutEvenFromTheCarousel() = runBlocking {
+        val carousel = shelf.copy(items = listOf(preview, preview.copy(browseId = "MPREhits", artistId = "UClabel")))
+        var calls = 0
+        val page = YtMusicRepository.discographyShelf(carousel, setOf("UCpage")) {
+            // Whole pages of compilations come before the last of the artist's own releases.
+            when (++calls) {
+                1 -> grid(card("MPREown", artistId = "UCpage"), "2")
+                2, 3 -> grid(card("MPREother$calls", artistId = "UClabel"), "${calls + 1}")
+                else -> grid(card("MPRElast", artistId = "UCpage"), "")
+            }
+        }
+        assertEquals(setOf("MPREpreview", "MPREown", "MPRElast"), page.items.map { it.browseId }.toSet())
+    }
+
+    @Test
     fun malformedAndFailedContinuationsPreserveAllKnownReleases() = runBlocking {
         for (fail in listOf(false, true)) {
             val page = YtMusicRepository.discographyShelf(shelf, emptySet()) { token ->
@@ -119,6 +150,16 @@ class DiscographyTest {
     }
 
     @Test
+    fun onlyAnAlbumShelfNamesTheKindOfItsUnlabelledCards() {
+        fun kind(heading: String) = Discography(listOf(
+            HomeShelf(heading, listOf(preview.copy(subtitle = "2024"))),
+        )).all.single().release?.kind
+        assertEquals(ReleaseKind.ALBUM, kind("앨범"))
+        // Each covers singles and EPs alike, whichever of them it names.
+        for (heading in listOf("Singles & EPs", "Singles", "싱글", "EP")) assertNull(kind(heading))
+    }
+
+    @Test
     fun releaseLabelsUseUnicodeWordBoundaries() {
         for (label in listOf("シングル", "单曲", "單曲", "Синглы", "싱글")) {
             assertEquals(ReleaseKind.SINGLE, releaseInfo("Track", "2024 · $label").kind)
@@ -127,6 +168,12 @@ class DiscographyTest {
             assertEquals(ReleaseKind.ALBUM, releaseInfo("Track", "$label • 2025").kind)
         }
         assertEquals(ReleaseKind.EP, releaseInfo("Track", "미니 앨범").kind)
+        for (label in listOf("Singolo", "Đĩa đơn", "ซิงเกิล", "सिंगल", "সিঙ্গেল", "סינגל")) {
+            assertEquals(ReleaseKind.SINGLE, releaseInfo("Track", "$label • 2024").kind)
+        }
+        for (label in listOf("Albüm", "Đĩa nhạc", "อัลบั้ม", "एल्बम", "অ্যালবাম", "אלבום")) {
+            assertEquals(ReleaseKind.ALBUM, releaseInfo("Track", "$label • 2024").kind)
+        }
         assertNull(releaseInfo("Track", "싱글벙글").kind)
         assertNull(releaseInfo("Track", "SinglesClub").kind)
     }

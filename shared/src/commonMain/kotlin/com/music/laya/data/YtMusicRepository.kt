@@ -1210,11 +1210,8 @@ object YtMusicRepository {
         val items = linkedMapOf<String, ShelfItem>()
         val seen = mutableSetOf<String>()
         val preview = shelf.items.mapNotNullTo(mutableSetOf()) { it.browseId }
-        // A landing page and its own releases may link different channels for the artist.
-        // Only trust a single alternate channel corroborated by the original carousel.
+        // Every channel the original carousel's own cards are billed to.
         val previewArtists = shelf.items.mapNotNullTo(mutableSetOf()) { it.artistId }
-        fun belongs(item: ShelfItem): Boolean = item.artistId == null || artistIds.isEmpty() ||
-            item.artistId in artistIds || item.browseId in preview || item.artistId == previewArtists.singleOrNull()
         var next: String? = null
         var stagnant = 0
         do {
@@ -1231,7 +1228,7 @@ object YtMusicRepository {
             for (item in page.items) {
                 val id = item.browseId ?: continue
                 if (id in preview) item.artistId?.let(previewArtists::add)
-                if (id !in items && belongs(item)) progressed = true
+                if (id !in items) progressed = true
                 items[id] = items[id]?.mergeRelease(item) ?: item
             }
             // Stop looping tokens, wrong response shapes, and repeated pages
@@ -1246,7 +1243,26 @@ object YtMusicRepository {
             val id = item.browseId ?: continue
             items[id] = items[id]?.mergeRelease(item) ?: item
         }
-        return shelf.copy(items = items.values.filter(::belongs).sortedByDescending { it.release?.date })
+        return shelf.copy(items = ownReleases(items.values, artistIds, previewArtists).sortedByDescending { it.release?.date })
+    }
+
+    /**
+     * The catalogue also lists label compilations the artist is only on, billed to someone else: K.K.'s
+     * "Studio Indipop", Arijit Singh's "Winter Vibes 2026". Keep the artist's own releases, and the ones
+     * that name nobody.
+     */
+    private fun ownReleases(
+        items: Collection<ShelfItem>,
+        artistIds: Set<String>,
+        previewArtists: Set<String>,
+    ): List<ShelfItem> {
+        val credits = items.mapNotNull { it.artistId }
+        if (artistIds.isEmpty() || credits.isEmpty()) return items.toList()
+        // A page can sit under an alias channel its releases don't use. With nothing billed to the page itself,
+        // take the lone channel the carousel vouches for, or else the one most of the catalogue is billed to.
+        val alias = if (credits.any { it in artistIds }) null else previewArtists.singleOrNull()
+            ?: credits.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        return items.filter { it.artistId == null || it.artistId in artistIds || it.artistId == alias }
     }
 
     /**

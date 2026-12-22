@@ -312,6 +312,11 @@
     <string name="download_quality_dialog_subtitle">Dành cho các tệp được lưu trên thiết bị này</string>
     <string name="download_quality_subtitle">%1$s mỗi bài, bất kể loại kết nối</string>
     <string name="download_wifi_only">Chỉ tải xuống qua Wi-Fi</string>
+    <string name="download_likes">Tự động tải xuống bài hát đã thích</string>
+    <string name="download_likes_summary">Bao gồm các bài đã thích trước đó của hồ sơ này. Dùng cài đặt mạng tải xuống ở trên. Khi tắt, các tệp đã lưu vẫn được giữ lại.</string>
+    <string name="audio_cache_retention">Xóa âm thanh trong bộ nhớ đệm không dùng sau</string>
+    <string name="audio_cache_retention_summary">Kiểm tra hằng ngày và khi thay đổi. Giữ lại các tệp tải xuống và bài hát đang phát.</string>
+    <string name="audio_cache_days">%1$d ngày</string>
     <string name="downloads">Tải xuống</string>
     <string name="enable">Bật</string>
     <string name="enable_high_performance_confirmation">Chỉ bật nếu mức sử dụng pin của Laya được đặt thành Không hạn chế. Android vẫn có thể giới hạn tần số quét khi thiết bị nóng hoặc pin yếu.</string>

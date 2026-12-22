@@ -313,6 +313,11 @@
     <string name="download_quality_dialog_subtitle">इस डिवाइस पर रखी गई फ़ाइलों के लिए</string>
     <string name="download_quality_subtitle">%1$s प्रति ट्रैक, कनेक्शन चाहे जो भी हो</string>
     <string name="download_wifi_only">केवल Wi-Fi पर डाउनलोड करें</string>
+    <string name="download_likes">पसंद किए गए गाने अपने आप डाउनलोड करें</string>
+    <string name="download_likes_summary">इसमें इस प्रोफ़ाइल की मौजूदा पसंद भी शामिल हैं। ऊपर दी गई डाउनलोड नेटवर्क सेटिंग का उपयोग करता है। इसे बंद करने पर सहेजी गई फ़ाइलें बनी रहती हैं।</string>
+    <string name="audio_cache_retention">इस्तेमाल न हुआ कैश ऑडियो इतने समय बाद हटाएं</string>
+    <string name="audio_cache_retention_summary">हर दिन और बदलाव होने पर जांच करता है। डाउनलोड और चल रहे गाने को बनाए रखता है।</string>
+    <string name="audio_cache_days">%1$d दिन</string>
     <string name="downloads">डाउनलोड</string>
     <string name="enable">चालू करें</string>
     <string name="enable_high_performance_confirmation">इसे तभी चालू करें जब Laya की बैटरी उपयोग सेटिंग “अप्रतिबंधित” पर हो। डिवाइस गर्म होने या पावर कम होने पर Android फिर भी रिफ़्रेश रेट सीमित कर सकता है।</string>

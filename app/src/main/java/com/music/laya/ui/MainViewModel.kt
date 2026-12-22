@@ -70,6 +70,7 @@ import com.music.laya.data.model.SearchHistoryEntity
 import com.music.laya.data.model.EntityType
 import com.music.laya.data.settings.SearchHistory
 import com.music.laya.download.Downloads
+import com.music.laya.download.LikedDownloads
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -781,9 +782,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (spotifyOnly) return
+        val owner = listenerKey()
         viewModelScope.launch {
             YtMusicRepository.rate(videoId, status).fold(
                 onSuccess = {
+                    if (owner != listenerKey()) return@fold
+                    if (status == LikeStatus.LIKE) LikedDownloads.liked(getApplication(), videoId)
+                    LikedDownloads.likesChanged()
                     // Liked Music is now out of date either way.
                     libraryStale = true
                     if (status != LikeStatus.LIKE) dropFromLikedLists(videoId)
@@ -794,6 +799,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (unliked) forgetFromLibrary(videoId)
                 },
                 onFailure = {
+                    if (owner != listenerKey() || LikeState.overrides.value[videoId] != status) return@fold
                     LikeState.set(videoId, previous)
                 },
             )
@@ -1744,6 +1750,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        viewModelScope.launch {
+            val listeners = combine(_signedIn, _activeAccountId, _activeProfileId) { signedIn, _, _ ->
+                if (signedIn) listenerKey() else null
+            }
+            LikedDownloads.observe(app, listeners) { if (_signedIn.value) listenerKey() else null }
+        }
         // The lyrics the player settled on, handed to the lock screen so both show the same.
         viewModelScope.launch {
             combine(_lyrics, _lyricsChecked) { lines, checked -> lines.takeIf { checked } to checked }
@@ -3731,11 +3743,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         authStore.upsertSession(updated)
         authStore.select(accountId, profile.profileId)
         _googleAccounts.value = authStore.sessions
-        _activeAccountId.value = accountId
-        _activeProfileId.value = profile.profileId
+        // Request signing first: whoever watches the active identity (liked downloads) asks for its music at
+        // once, and must not get the previous listener's under the new one's name.
         authStore.cookie = updated.cookie
         Innertube.cookie = updated.cookie
         Innertube.selectChannel(profile.pageId, profile.dataSyncId, profile.authUser)
+        _activeAccountId.value = accountId
+        _activeProfileId.value = profile.profileId
         _selectedChannelKey.value = profile.profileId
         _selectedChannelName.value = profile.name
         StreamResolver.onSessionChanged()

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.music.laya.R
 import com.music.laya.data.model.Song
@@ -58,9 +59,13 @@ class DownloadService : Service() {
         // intent turns out to be, the cancel below included — a service started
         // with startForegroundService and never promoted takes the app down
         // with it.
-        promote()
+        if (!promote()) {
+            interrupt()
+            return START_NOT_STICKY
+        }
 
         if (intent?.action == ACTION_CANCEL_ALL) {
+            LikedDownloads.stopBatch()
             Downloads.active.value.keys.toList().forEach(Downloads::cancel)
             shutdown(stopWork = true)
             return START_NOT_STICKY
@@ -135,7 +140,7 @@ class DownloadService : Service() {
             val job = scope.launch { Downloads.run(this@DownloadService, song) }
             Downloads.onRunning(song.videoId, job)
             job.join()
-            Downloads.onIdle(song.videoId)
+            Downloads.onIdle(song.videoId, job)
         }
     }
 
@@ -145,6 +150,18 @@ class DownloadService : Service() {
             postNotification()
             delay(PROGRESS_REFRESH_MS)
         }
+    }
+
+    /**
+     * Android 15 allows a data-sync service six hours a day in the background, and ends the whole app if it is
+     * still up a few seconds after this. A long liked list can get there.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) = interrupt()
+
+    private fun interrupt() {
+        LikedDownloads.pause()
+        Downloads.interrupt()
+        shutdown(stopWork = true)
     }
 
     private fun shutdown(stopWork: Boolean) {
@@ -164,7 +181,8 @@ class DownloadService : Service() {
 
     // ---- Notification -------------------------------------------------------
 
-    private fun promote() {
+    /** False where the system refuses, as it does once the background allowance is spent. */
+    private fun promote(): Boolean = try {
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -175,6 +193,11 @@ class DownloadService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        true
+    } catch (e: IllegalStateException) {
+        // ForegroundServiceStartNotAllowedException, which older versions do not have to name.
+        Log.w("DownloadService", "not allowed in the foreground: ${e.message}")
+        false
     }
 
     private fun postNotification() {

@@ -313,6 +313,11 @@
     <string name="download_quality_dialog_subtitle">Bu cihazda tutulan dosyalar için</string>
     <string name="download_quality_subtitle">Bağlantı ne olursa olsun parça başına %1$s</string>
     <string name="download_wifi_only">Yalnızca Wi-Fi üzerinden indir</string>
+    <string name="download_likes">Beğenilen şarkıları otomatik indir</string>
+    <string name="download_likes_summary">Bu profildeki mevcut beğenileri de içerir. Yukarıdaki indirme ağı ayarını kullanır. Kapatıldığında kayıtlı dosyalar korunur.</string>
+    <string name="audio_cache_retention">Kullanılmayan önbellek sesini kaldırma süresi</string>
+    <string name="audio_cache_retention_summary">Her gün ve değiştirildiğinde denetler. İndirilenleri ve çalan şarkıyı korur.</string>
+    <string name="audio_cache_days">%1$d gün</string>
     <string name="downloads">İndirmeler</string>
     <string name="enable">Etkinleştir</string>
     <string name="enable_high_performance_confirmation">Yalnızca Laya'un pil kullanımı Sınırsız olarak ayarlıysa etkinleştirin. Cihaz ısındığında veya pil azaldığında Android yine de yenileme hızını sınırlayabilir.</string>

@@ -313,6 +313,11 @@
     <string name="download_quality_dialog_subtitle">עבור קבצים השמורים במכשיר זה</string>
     <string name="download_quality_subtitle">%1$s לרצועה, ללא קשר לחיבור</string>
     <string name="download_wifi_only">הורדה ב-Wi-Fi בלבד</string>
+    <string name="download_likes">הורדה אוטומטית של שירים שאהבת</string>
+    <string name="download_likes_summary">כולל שירים שכבר סומנו באהבתי בפרופיל זה. משתמש בהגדרת הרשת להורדות שלמעלה. כיבוי האפשרות משאיר את הקבצים השמורים.</string>
+    <string name="audio_cache_retention">הסרת אודיו לא פעיל מהמטמון לאחר</string>
+    <string name="audio_cache_retention_summary">בודק מדי יום ובעת שינוי. שומר את ההורדות ואת השיר המתנגן.</string>
+    <string name="audio_cache_days">%1$d ימים</string>
     <string name="downloads">הורדות</string>
     <string name="enable">הפעל</string>
     <string name="enable_high_performance_confirmation">הפעל רק אם השימוש בסוללה של Laya מוגדר ללא הגבלה. אנדרואיד עדיין יכולה להגביל את קצב הרענון כשהמכשיר חם או כשהסוללה חלשה.</string>

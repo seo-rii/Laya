@@ -3437,6 +3437,8 @@ class PlaybackService : MediaLibraryService() {
         exoPlayer.addMediaItems(restored)
     }
 
+    private val favoriteAccount by lazy { com.music.laya.auth.AuthStore(applicationContext) }
+
     private fun toggleFavoriteFromNotification(videoId: String) {
         favoriteActionJob?.cancel()
         val previous = LikeState.overrides.value[videoId] ?: LikeStatus.INDIFFERENT
@@ -3458,9 +3460,20 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         if (!SignedIn.state(this).value) return
+        val store = favoriteAccount
+        val account = store.activeAccountId
+        val profile = store.activeProfileId
+        fun stillCurrent() = SignedIn.state(this).value && account == store.activeAccountId &&
+            profile == store.activeProfileId && LikeState.overrides.value[videoId] == target
         favoriteActionJob = scope.launch {
             YtMusicRepository.rate(videoId, target)
+                .onSuccess {
+                    if (!stillCurrent()) return@onSuccess
+                    if (target == LikeStatus.LIKE) com.music.laya.download.LikedDownloads.liked(this@PlaybackService, videoId)
+                    com.music.laya.download.LikedDownloads.likesChanged()
+                }
                 .onFailure {
+                    if (!stillCurrent()) return@onFailure
                     LikeState.set(videoId, previous)
                     refreshCustomLayouts()
                     TrackLog.w("Laya", "notification favorite failed: ${it.message}", about = videoId)
@@ -3771,6 +3784,7 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         // Karaoke is for one song: the next starts with it off.
+        AudioCache.protectPlayback(mediaItem?.localConfiguration?.uri?.takeIf { it.scheme == "laya" }?.getQueryParameter("v") ?: mediaItem?.mediaId)
         Karaoke.trackChanged(mediaItem?.mediaId)
         val exoPlayer = player ?: return
         syncBoundedContextCursor(exoPlayer, mediaItem)
@@ -8024,6 +8038,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        AudioCache.protectPlayback(null)
         AudioCache.onPinned = null
         WearBridge.attachStreams(null)
         WearBridge.releaseSpeaker()

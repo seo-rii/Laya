@@ -315,6 +315,11 @@
     <string name="download_quality_dialog_subtitle">Dla plików trzymanych na tym urządzeniu</string>
     <string name="download_quality_subtitle">%1$s na utwór, niezależnie od połączenia</string>
     <string name="download_wifi_only">Pobieraj tylko przez Wi-Fi</string>
+    <string name="download_likes">Automatycznie pobieraj polubione piosenki</string>
+    <string name="download_likes_summary">Obejmuje utwory już polubione w tym profilu. Korzysta z powyższego ustawienia sieci dla pobierania. Wyłączenie zachowuje zapisane pliki.</string>
+    <string name="audio_cache_retention">Usuwaj nieużywane audio z pamięci podręcznej po</string>
+    <string name="audio_cache_retention_summary">Sprawdza codziennie i po zmianie ustawienia. Zachowuje pobrane pliki i odtwarzany utwór.</string>
+    <string name="audio_cache_days">%1$d dni</string>
     <string name="downloads">Pobrane</string>
     <string name="enable">Włącz</string>
     <string name="enable_high_performance_confirmation">Włącz tylko wtedy, gdy użycie baterii przez Laya jest ustawione na Bez ograniczeń. Android nadal może ograniczyć częstotliwość odświeżania, gdy urządzenie jest gorące lub ma mało energii.</string>

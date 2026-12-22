@@ -190,6 +190,9 @@ object AndroidSettingsHost : SettingsHost {
     )
 
     override val hasDownloads get() = true
+    override val autoDownloadLikes get() = com.music.laya.download.LikedDownloads.setting
+    override fun setAutoDownloadLikes(enabled: Boolean) = com.music.laya.download.LikedDownloads.setEnabled(enabled)
+    override val hasCacheRetention get() = true
     override val hasSongCache get() = true
     override val hasCacheFolder get() = true
     override val hasBackgroundService get() = true

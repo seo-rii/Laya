@@ -313,6 +313,11 @@
     <string name="download_quality_dialog_subtitle">Para arquivos mantidos neste dispositivo</string>
     <string name="download_quality_subtitle">%1$s por faixa, independentemente da conexão</string>
     <string name="download_wifi_only">Baixar apenas por Wi-Fi</string>
+    <string name="download_likes">Baixar automaticamente as músicas curtidas</string>
+    <string name="download_likes_summary">Inclui as curtidas já existentes neste perfil. Usa a configuração de rede para downloads acima. Ao desativar, os arquivos salvos são mantidos.</string>
+    <string name="audio_cache_retention">Remover áudio em cache não usado após</string>
+    <string name="audio_cache_retention_summary">Verifica diariamente e quando alterado. Mantém os downloads e a música em reprodução.</string>
+    <string name="audio_cache_days">%1$d dias</string>
     <string name="downloads">Downloads</string>
     <string name="enable">Ativar</string>
     <string name="enable_high_performance_confirmation">Ative apenas se o uso de bateria do Laya estiver definido como Irrestrito. O Android ainda pode limitar a taxa de atualização quando o dispositivo estiver quente ou com pouca bateria.</string>

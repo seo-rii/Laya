@@ -64,6 +64,8 @@ interface SettingsHost {
     /** null hides the "system equaliser" row. */
     val openSystemEqualizer: (() -> Unit)? get() = null
     val hasDownloads: Boolean get() = false
+    val autoDownloadLikes: StateFlow<Boolean?>? get() = null
+    fun setAutoDownloadLikes(enabled: Boolean) {}
     /** false hides "Export compatible downloads". */
     val hasExportDownloads: Boolean get() = true
     /** Where "Export compatible downloads" puts them, shown under the switch while it is on. */
@@ -74,6 +76,7 @@ interface SettingsHost {
     val bitPerfect: StateFlow<BitPerfectUi>? get() = null
     /** Sets the DAC's own attenuator while direct USB output holds it. */
     fun setDacVolumeDb(db: Double) {}
+    val hasCacheRetention: Boolean get() = false
     val hasSongCache: Boolean get() = false
     /** false hides "Show cache folder": only Android lists cached songs as a library folder. */
     val hasCacheFolder: Boolean get() = false

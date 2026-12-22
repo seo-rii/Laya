@@ -312,6 +312,11 @@
     <string name="download_quality_dialog_subtitle">このデバイスに保存するファイル向け</string>
     <string name="download_quality_subtitle">接続にかかわらず、1トラックあたり%1$s</string>
     <string name="download_wifi_only">Wi-Fi接続時のみダウンロード</string>
+    <string name="download_likes">高く評価した曲を自動的にダウンロード</string>
+    <string name="download_likes_summary">このプロフィールで既に高く評価した曲も含みます。上のダウンロード用ネットワーク設定に従います。オフにしても保存済みのファイルは残ります。</string>
+    <string name="audio_cache_retention">未使用のキャッシュ音声を削除するまでの期間</string>
+    <string name="audio_cache_retention_summary">毎日と設定変更時に確認します。ダウンロードと再生中の曲は残します。</string>
+    <string name="audio_cache_days">%1$d日</string>
     <string name="downloads">ダウンロード</string>
     <string name="enable">有効にする</string>
     <string name="enable_high_performance_confirmation">Layaのバッテリー使用が「制限なし」に設定されている場合のみ有効にしてください。デバイスが熱くなったり電力が少なくなったりすると、Androidがリフレッシュレートを制限することがあります。</string>

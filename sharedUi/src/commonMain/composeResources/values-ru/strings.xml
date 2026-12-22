@@ -315,6 +315,11 @@
     <string name="download_quality_dialog_subtitle">Для файлов, хранящихся на этом устройстве</string>
     <string name="download_quality_subtitle">%1$s за трек, независимо от соединения</string>
     <string name="download_wifi_only">Загружать только по Wi-Fi</string>
+    <string name="download_likes">Автоматически загружать понравившиеся песни</string>
+    <string name="download_likes_summary">Включая уже отмеченные в этом профиле. Использует настройку сети для загрузок выше. При отключении сохранённые файлы остаются.</string>
+    <string name="audio_cache_retention">Удалять неиспользуемое аудио из кэша через</string>
+    <string name="audio_cache_retention_summary">Проверяется ежедневно и при изменении. Загрузки и текущая песня сохраняются.</string>
+    <string name="audio_cache_days">%1$d дней</string>
     <string name="downloads">Загрузки</string>
     <string name="enable">Включить</string>
     <string name="enable_high_performance_confirmation">Включайте только если для использования батареи Laya установлено значение «Без ограничений». Android всё равно может ограничивать частоту обновления, если устройство нагревается или заряд низкий.</string>

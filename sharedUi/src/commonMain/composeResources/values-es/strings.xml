@@ -313,6 +313,11 @@
     <string name="download_quality_dialog_subtitle">Para archivos guardados en este dispositivo</string>
     <string name="download_quality_subtitle">%1$s por pista, sin importar la conexión</string>
     <string name="download_wifi_only">Descargar solo mediante Wi-Fi</string>
+    <string name="download_likes">Descargar automáticamente las canciones que te gustan</string>
+    <string name="download_likes_summary">Incluye los Me gusta que ya tiene este perfil. Usa el ajuste de red de descargas de arriba. Al desactivarlo se conservan los archivos guardados.</string>
+    <string name="audio_cache_retention">Eliminar el audio en caché sin usar después de</string>
+    <string name="audio_cache_retention_summary">Comprueba a diario y al cambiar el ajuste. Conserva las descargas y la canción en reproducción.</string>
+    <string name="audio_cache_days">%1$d días</string>
     <string name="downloads">Descargas</string>
     <string name="enable">Activar</string>
     <string name="enable_high_performance_confirmation">Actívalo solo si el uso de batería de Laya está configurado como Sin restricciones. Android aún puede limitar la frecuencia si el dispositivo está caliente o tiene poca batería.</string>

@@ -1,6 +1,7 @@
 package com.music.laya.data.model
 
-import com.music.laya.platform.normalizeNfd
+import com.music.laya.data.foldAccents
+import com.music.laya.data.normalizeMusicText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
@@ -12,14 +13,9 @@ import kotlinx.atomicfu.locks.synchronized
  * distinct when opening a channel by name.
  */
 fun normalizedArtistName(raw: String): String =
-    normalizeNfd(raw)
-        .replace(COMBINING_MARKS, "")
-        .lowercase()
+    foldAccents(normalizeMusicText(raw))
         .replace(REPEATED_SPACE, " ")
         .trim()
-
-/** The marks a locale puts on its letters, which do not change who wrote them. */
-private val COMBINING_MARKS = Regex("[\u0300-\u036F]+")
 
 private val REPEATED_SPACE = Regex("\\s+")
 

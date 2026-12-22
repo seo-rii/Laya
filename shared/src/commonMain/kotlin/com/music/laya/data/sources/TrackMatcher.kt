@@ -1,6 +1,6 @@
 package com.music.laya.data.sources
 
-import com.music.laya.data.foldLatinAccents
+import com.music.laya.data.foldAccents
 import com.music.laya.data.model.Song
 import com.music.laya.data.normalizeMusicText
 import kotlin.math.abs
@@ -115,7 +115,7 @@ object TrackMatcher {
     fun sameTitleAndVersion(first: Song, second: Song): Boolean {
         val a = parseTitle(first.title, first.artist)
         val b = parseTitle(second.title, second.artist)
-        return a.core.isNotEmpty() && foldLatinAccents(a.core) == foldLatinAccents(b.core) &&
+        return a.core.isNotEmpty() && foldAccents(a.core) == foldAccents(b.core) &&
             a.versions == b.versions
     }
 
@@ -224,8 +224,8 @@ object TrackMatcher {
         // containment absorbs minor punctuation and symbol differences.
         // Accents folded for the comparison only: "Sabor a Mí" and a
         // catalogue's "Sabor a Mi" are one title (#100).
-        val wantedCore = foldLatinAccents(wanted.core)
-        val gotCore = foldLatinAccents(got.core)
+        val wantedCore = foldAccents(wanted.core)
+        val gotCore = foldAccents(got.core)
         val isTitleMatch = when {
             wantedCore == gotCore -> true
             romajiOf(wanted.core) == romajiOf(got.core) -> true
@@ -671,7 +671,7 @@ object TrackMatcher {
         .split(ARTIST_SEPARATORS)
         .map { name ->
             val words = name.split(WORD_SPLIT)
-                .map { foldLatinAccents(it.replace(NON_ALNUM, "")) }
+                .map { foldAccents(it.replace(NON_ALNUM, "")) }
                 .filter { it.isNotEmpty() }
             if (words.size <= 1) words
             else words.filterNot { it.length == 1 && it[0] in 'a'..'z' }
@@ -680,12 +680,27 @@ object TrackMatcher {
         .filter { it.isNotEmpty() }
         .toSet()
 
+    /**
+     * Whether one credit is in Latin letters and the other has none, as "米津玄師" and "Kenshi Yonezu": the
+     * names cannot agree, and say nothing against each other either.
+     */
+    fun creditsInDifferentScripts(wanted: String, got: String): Boolean {
+        val want = normalize(wanted)
+        val have = normalize(got)
+        return want.any { it.isLetter() } && have.any { it.isLetter() } && hasLatin(want) != hasLatin(have)
+    }
+
+    private fun hasLatin(text: String) = foldAccents(text).any { it in 'a'..'z' }
+
     private fun sameArtist(a: List<String>, b: List<String>) = runOf(a, b) || runOf(b, a)
 
     /** Whether [outer] contains [inner] as a run of whole words. */
     private fun runOf(outer: List<String>, inner: List<String>): Boolean {
         if (inner.isEmpty() || inner.size > outer.size) return false
-        if (outer.size > 1 && inner.size == 1 && inner.first().length == 1) return false
+        if (outer.size > 1 && inner.size == 1 && inner.first().length == 1) {
+            // "비 RAIN" is one artist in two scripts. "林 俊杰" and "Malcolm X" are not "林" and "X".
+            if (hasLatin(inner.first()) || outer.count { !hasLatin(it) } != 1) return false
+        }
         return (0..outer.size - inner.size).any { at ->
             outer.subList(at, at + inner.size) == inner
         }

@@ -22,14 +22,14 @@ private fun Char.initial(): Char = when (this) {
 }
 
 fun libraryIndex(title: String): Char {
-    val first = foldLatinAccents(normalizeMusicText(title)).firstOrNull { it.isLetterOrDigit() }?.initial()
+    val first = foldAccents(normalizeMusicText(title)).firstOrNull { it.isLetterOrDigit() }?.initial()
     return first?.takeIf { it in INITIALS || it in 'A'..'Z' } ?: '#'
 }
 
 fun libraryMatches(name: String, query: String): Boolean {
     if (query.isBlank()) return true
-    val key = foldLatinAccents(normalizeMusicText(name))
-    if (key.contains(foldLatinAccents(normalizeMusicText(query.trim())))) return true
+    val key = foldAccents(normalizeMusicText(name))
+    if (key.contains(foldAccents(normalizeMusicText(query.trim())))) return true
     val initials = query.filterNot(Char::isWhitespace).map { JOINED_INITIALS[it] ?: it.toString() }.joinToString("")
     return initials.all { it in INITIALS } && key.filterNot(Char::isWhitespace)
         .map { it.initial() }.joinToString("").contains(initials)

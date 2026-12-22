@@ -1,5 +1,6 @@
 package com.music.laya.data.canvas
 
+import com.music.laya.data.model.isExactArtistMatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,6 +40,37 @@ class CanvasMatchTest {
         assertFalse("が".matchesCanvasName("か"))
         assertFalse("माता".matchesCanvasName("मेता"))
         assertFalse("ёлка".matchesCanvasName("елка"))
+    }
+
+    @Test
+    fun `artist page lookups and artwork agree on Cyrillic spelling and full width names`() {
+        assertFalse(isExactArtistMatch("Ёлка", "Елка"))
+        assertFalse(isExactArtistMatch("Май", "Маи"))
+        assertTrue(isExactArtistMatch("Ｖ", "v"))
+        assertTrue(isExactArtistMatch("Beyoncé", "Beyonce"))
+        assertFalse(isExactArtistMatch("AC/DC", "AC DC"))
+    }
+
+    @Test
+    fun `presentation markers do not give different emoji a common title`() {
+        assertFalse("❤\uFE0F".matchesCanvasName("☀\uFE0F"))
+        assertTrue("밤 ❤\uFE0F".matchesCanvasName("밤"))
+    }
+
+    @Test
+    fun `an album named by a symbol is only itself`() {
+        val clip = CanvasArtwork("u", title = "Moonlight", artist = "XXXTENTACION", album = "?")
+        assertTrue(clip.matches("Moonlight", "XXXTENTACION", "?"))
+        assertTrue(clip.matches("Moonlight", "XXXTENTACION", "？"))
+        assertFalse(clip.matches("Moonlight", "XXXTENTACION", "="))
+        assertFalse(clip.matches("Moonlight", "XXXTENTACION", "17"))
+    }
+
+    @Test
+    fun `whole band names and full width collaboration markers keep the right credits`() {
+        assertTrue(canvasMatches("夜", listOf("Earth, Wind & Fire"), "夜", "Earth, Wind & Fire"))
+        assertTrue(canvasMatches("夜", listOf("뷔", "林"), "夜", "뷔 ｘ 林"))
+        assertFalse(canvasMatches("夜", listOf("뷔"), "夜", "뷔 ｘ 林"))
     }
 
     @Test

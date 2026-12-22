@@ -10,6 +10,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -55,6 +56,39 @@ class DesktopWireGuardTest {
         assertTrue(selector.permits(video, original))
         assertFalse(selector.permits(video, active))
         assertFalse(selector.permits(video, Proxy.NO_PROXY))
+    }
+
+    @Test
+    fun aSystemServiceIsOnlyHandedWhatNeedsNoRouteOfItsOwn() {
+        var state: TunnelState = TunnelState.Off
+        val art = URI("https://i.ytimg.com/vi/x/hq720.jpg")
+        val plain = YouTubeProxy(null, null) { state }
+        assertFalse(plain.routes(art))
+        assertTrue(YouTubeProxy(InetSocketAddress.createUnresolved("proxy.example", 8080), null).routes(art))
+        listOf(peer, TunnelState.Starting, TunnelState.Failed).forEach {
+            state = it
+            assertTrue(plain.routes(art))
+            assertFalse(plain.routes(other))
+        }
+    }
+
+    @Test
+    fun connectionsReturnedWhileTheTunnelStartedAreRetiredOnceItIsUp() = runBlocking {
+        val changes = mutableListOf<TunnelState>()
+        lateinit var tunnel: DesktopWireGuard
+        tunnel = DesktopWireGuard(
+            run = { _, publish -> publish(peer); awaitCancellation() },
+            routeChanged = { synchronized(changes) { changes += tunnel.status.value } },
+        )
+        try {
+            tunnel.connect(Path.of("profile"))
+            withTimeout(5_000) {
+                while (synchronized(changes) { changes.size } < 2) delay(5)
+            }
+            assertEquals(listOf(TunnelState.Starting, peer), synchronized(changes) { changes.toList() })
+        } finally {
+            tunnel.shutdown()
+        }
     }
 
     @Test

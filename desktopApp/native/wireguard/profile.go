@@ -65,6 +65,9 @@ func readSections(config []byte) ([]profileSection, error) {
 		if len(sections) == 1 {
 			switch field {
 			case "address", "dns", "privatekey", "listenport", "mtu":
+			case "saveconfig":
+				// Written by wg-quick for itself. This profile is only ever read.
+				continue
 			default:
 				return nil, errProfile
 			}
@@ -159,6 +162,10 @@ func parseProfileWithLookup(ctx context.Context, config []byte, lookup endpointL
 	}
 	for _, value := range iface["dns"] {
 		ip, err := netip.ParseAddr(value)
+		if err != nil && isHostname(value) {
+			// As in wg-quick, a name among the servers is a search domain. Every host asked for here is complete.
+			continue
+		}
 		if err != nil || !ip.IsGlobalUnicast() || ip.Is4In6() || ip.Zone() != "" {
 			return nil, errProfile
 		}
@@ -285,8 +292,12 @@ func validEndpoint(value string) bool {
 	}
 	host, service, err := net.SplitHostPort(value)
 	port, portErr := strconv.ParseUint(service, 10, 16)
+	return err == nil && portErr == nil && port != 0 && !strings.HasPrefix(value, "[") && isHostname(host)
+}
+
+func isHostname(host string) bool {
 	host = strings.TrimSuffix(host, ".")
-	if err != nil || portErr != nil || port == 0 || len(host) > 253 || strings.HasPrefix(value, "[") {
+	if len(host) > 253 {
 		return false
 	}
 	letter := false

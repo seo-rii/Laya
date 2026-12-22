@@ -43,6 +43,9 @@ internal class YouTubeProxy(
         return domains.any { host == it || host.endsWith(".$it") }
     }
 
+    /** True while [uri] has to go through the tunnel or the proxy, or wait for one. */
+    fun routes(uri: URI): Boolean = applies(uri) && endpoint() != null
+
     private fun systemRoutes(uri: URI): List<Proxy> =
         system?.select(uri)?.takeIf { it.isNotEmpty() } ?: listOf(Proxy.NO_PROXY)
 
@@ -100,9 +103,18 @@ internal object DesktopNetwork {
 
     val wireGuard = DesktopWireGuard(routeChanged = { Http.client.connectionPool.evictAll() })
 
+    private val selector = YouTubeProxy(YouTubeProxy.parse(atStartup), system) { wireGuard.status.value }
+
+    /**
+     * [url] for a system service to fetch by itself, such as Windows' media overlay. It knows neither the
+     * tunnel nor the proxy, so a YouTube picture that has to use one is kept from it.
+     */
+    fun forSystem(url: String): String? =
+        url.takeUnless { runCatching { selector.routes(URI(it)) }.getOrDefault(false) }
+
     /** Both shared OkHttp and the desktop's range reader capture their selector at construction. */
     fun install() {
-        ProxySelector.setDefault(YouTubeProxy(YouTubeProxy.parse(atStartup), system) { wireGuard.status.value })
+        ProxySelector.setDefault(selector)
         Runtime.getRuntime().addShutdownHook(Thread({ wireGuard.shutdown() }, "Laya-WireGuard-shutdown"))
     }
 

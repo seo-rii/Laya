@@ -59,7 +59,11 @@ internal class DesktopWireGuard(
                 currentCoroutineContext().ensureActive()
                 try {
                     routeChanged()
-                    run(profile) { update -> publish(request, update) }
+                    run(profile) { update ->
+                        publish(request, update)
+                        // A request under way at the start may have put its direct connection back since.
+                        if (update is TunnelState.Connected) routeChanged()
+                    }
                     if (status.value is TunnelState.Connected || status.value == TunnelState.Starting) {
                         publish(request, TunnelState.Failed)
                     }

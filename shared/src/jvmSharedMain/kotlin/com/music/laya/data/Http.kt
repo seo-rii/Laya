@@ -146,8 +146,14 @@ object Http {
             val policy = ProxySelector.getDefault() as? NetworkRoutePolicy
             if (policy != null) addNetworkInterceptor { chain ->
                 val request = chain.request()
-                val proxy = chain.connection()?.route()?.proxy ?: Proxy.NO_PROXY
-                if (!policy.permits(request.url.toUri(), proxy)) throw IOException("Network route changed")
+                val connection = chain.connection()
+                val proxy = connection?.route()?.proxy ?: Proxy.NO_PROXY
+                if (!policy.permits(request.url.toUri(), proxy)) {
+                    // One that was busy when the pool was emptied is still in it. Left open, it would be
+                    // picked, and refused, for every later request to this host.
+                    connection?.socket()?.close()
+                    throw IOException("Network route changed")
+                }
                 chain.proceed(request)
             }
         }

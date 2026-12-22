@@ -61,6 +61,17 @@ func TestProfileDualStack(t *testing.T) {
 	}
 }
 
+func TestProfileIgnoresWhatOnlyTheHostWouldUse(t *testing.T) {
+	raw := strings.Replace(sampleProfile(), "DNS = 10.0.0.1", "DNS = 10.0.0.1, corp.local\nSaveConfig = true", 1)
+	p, err := parseProfile(context.Background(), []byte(raw))
+	if err != nil {
+		t.Fatal("rejected a profile wg-quick accepts")
+	}
+	if len(p.DNS) != 1 || p.DNS[0].String() != "10.0.0.1" || strings.Contains(p.IPC, "corp") {
+		t.Error("did not keep just the DNS server")
+	}
+}
+
 func TestProfileBootstrapIsBoundedAndCachedAcrossPeers(t *testing.T) {
 	raw := strings.Replace(sampleProfile(), "192.0.2.1", "vpn.example", 1) +
 		"[Peer]\nEndpoint=VPN.example:9000\nAllowedIPs=10.0.0.5\nPersistentKeepalive=off\nPublicKey=" + syntheticProfileKey(4)

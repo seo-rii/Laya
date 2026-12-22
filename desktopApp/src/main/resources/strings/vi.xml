@@ -73,6 +73,9 @@
     </plurals>
     <string name="songs">Bài hát</string>
     <string name="artists">Nghệ sĩ</string>
+    <string name="discography">Danh sách đĩa nhạc</string>
+    <string name="singles">Đĩa đơn</string>
+    <string name="eps">EP</string>
     <string name="albums">Album</string>
     <string name="no_album_metadata">Không có thông tin album cho các bản nhạc này.</string>
     <string name="search_empty">Tìm kiếm hàng triệu bài hát trên YouTube Music.</string>

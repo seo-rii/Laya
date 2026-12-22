@@ -145,6 +145,9 @@
     <string name="personal_phone">%1$s’s Phone</string>
     <string name="this_phone">This phone</string>
     <string name="albums">Albums</string>
+    <string name="discography">Discography</string>
+    <string name="singles">Singles</string>
+    <string name="eps">EPs</string>
     <string name="artists">Artists</string>
     <string name="card_plays_format">%1$s plays</string>
     <string name="card_songs_format">%1$s songs</string>

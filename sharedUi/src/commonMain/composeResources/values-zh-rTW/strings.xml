@@ -138,6 +138,9 @@
     <string name="personal_phone">%1$s 的手機</string>
     <string name="this_phone">這支手機</string>
     <string name="albums">專輯</string>
+    <string name="discography">全部作品</string>
+    <string name="singles">單曲</string>
+    <string name="eps">EP</string>
     <string name="artists">藝人</string>
     <string name="card_plays_format">%1$s 次播放</string>
     <string name="card_songs_format">%1$s 首歌曲</string>

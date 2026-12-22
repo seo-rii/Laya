@@ -18,6 +18,7 @@ import com.music.laya.data.model.LibraryState
 import com.music.laya.data.model.LikeStatus
 import com.music.laya.data.model.MoodGenre
 import com.music.laya.data.model.MoodGenreSection
+import com.music.laya.data.model.mergeRelease
 import com.music.laya.data.model.playlistMoves
 import com.music.laya.data.model.PlaylistPrivacy
 import com.music.laya.data.model.SearchFilter
@@ -818,6 +819,7 @@ object YtMusicRepository {
          * continuation, same as [header].
          */
         val description: String? = null,
+        val otherVersions: HomeShelf? = null,
     )
 
     /**
@@ -832,7 +834,7 @@ object YtMusicRepository {
     suspend fun browseSongs(browseId: String): Result<SongPage> = call("browse:$browseId") {
         val response = Innertube.browse(browseId)
         val page = if (browseId.startsWith("MPREb")) {
-            albumPageOf(response)
+            albumPageOf(response).copy(otherVersions = InnertubeParser.parseAlbumVersions(response, browseId))
         } else {
             pageOf(response)
         }
@@ -1197,21 +1199,80 @@ object YtMusicRepository {
         call("playlist:delete") { Innertube.deletePlaylist(playlistId) }
 
     /**
+     * MPAD is a release catalogue, distinct from library feeds: it can be longer than
+     * their page limit, and a malformed page must not replace the original carousel.
+     */
+    internal suspend fun discographyShelf(
+        shelf: HomeShelf,
+        artistIds: Set<String>,
+        fetch: suspend (continuation: String?) -> JsonObject,
+    ): HomeShelf {
+        val items = linkedMapOf<String, ShelfItem>()
+        val seen = mutableSetOf<String>()
+        val preview = shelf.items.mapNotNullTo(mutableSetOf()) { it.browseId }
+        // Every channel the original carousel's own cards are billed to.
+        val previewArtists = shelf.items.mapNotNullTo(mutableSetOf()) { it.artistId }
+        var next: String? = null
+        var stagnant = 0
+        do {
+            val page = try {
+                InnertubeParser.parseDiscographyPage(fetch(next))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                break
+            }
+            // The overlap that identifies an alias can arrive after the first page. Filter
+            // once all known credits have been collected so earlier releases are retained.
+            var progressed = false
+            for (item in page.items) {
+                val id = item.browseId ?: continue
+                if (id in preview) item.artistId?.let(previewArtists::add)
+                if (id !in items) progressed = true
+                items[id] = items[id]?.mergeRelease(item) ?: item
+            }
+            // Stop looping tokens, wrong response shapes, and repeated pages
+            // with rotating tokens. Tolerate a single overlapping page.
+            if (page.items.isEmpty()) break
+            stagnant = if (progressed) 0 else stagnant + 1
+            if (stagnant >= 2) break
+            next = page.continuation?.takeIf { seen.add(it) }
+        } while (next != null)
+
+        for (item in shelf.items) {
+            val id = item.browseId ?: continue
+            items[id] = items[id]?.mergeRelease(item) ?: item
+        }
+        return shelf.copy(items = ownReleases(items.values, artistIds, previewArtists).sortedByDescending { it.release?.date })
+    }
+
+    /**
+     * The catalogue also lists label compilations the artist is only on, billed to someone else: K.K.'s
+     * "Studio Indipop", Arijit Singh's "Winter Vibes 2026". Keep the artist's own releases, and the ones
+     * that name nobody.
+     */
+    private fun ownReleases(
+        items: Collection<ShelfItem>,
+        artistIds: Set<String>,
+        previewArtists: Set<String>,
+    ): List<ShelfItem> {
+        val credits = items.mapNotNull { it.artistId }
+        if (artistIds.isEmpty() || credits.isEmpty()) return items.toList()
+        // A page can sit under an alias channel its releases don't use. With nothing billed to the page itself,
+        // take the lone channel the carousel vouches for, or else the one most of the catalogue is billed to.
+        val alias = if (credits.any { it in artistIds }) null else previewArtists.singleOrNull()
+            ?: credits.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        return items.filter { it.artistId == null || it.artistId in artistIds || it.artistId == alias }
+    }
+
+    /**
      * Artist page. The landing page only lists ~5 songs, so the linked
      * "Top songs" playlist is fetched to fill the list out, and the other
      * shelves' linked full lists are fetched in place of their first cards.
      */
     suspend fun artistPage(browseId: String): Result<ArtistPage> = call("artist:$browseId") {
         val page = InnertubeParser.parseArtistPage(Innertube.browse(browseId))
-        // Albums / Singles & EPs (discography, MPAD…) also list label compilations the artist is only on, billed to
-        // someone else: K.K.'s "Studio Indipop", Arijit Singh's "Winter Vibes 2026". Keep the artist's own releases.
         val ownIds = setOfNotNull(browseId, page.subscription?.channelId)
-        fun HomeShelf.ownReleases(): HomeShelf =
-            if (moreBrowseId?.startsWith("MPAD") != true) this
-            else items.filter { it.artistId == null || it.artistId in ownIds }
-                // None left: the page sits under an alias id the cards don't use, so filtering can't tell.
-                .ifEmpty { items }
-                .let { copy(items = it) }
         coroutineScope {
             val fullSongsDeferred = async {
                 page.moreSongsBrowseId?.let { playlistId ->
@@ -1221,22 +1282,22 @@ object YtMusicRepository {
             val shelvesDeferred = page.sections.map { shelf ->
                 async {
                     val moreBrowseId = shelf.moreBrowseId
-                    if (moreBrowseId != null) {
-                        val fullItems = runCatching {
-                            itemsPaged(moreBrowseId, shelf.moreParams)
-                        }.getOrNull()
-                        if (!fullItems.isNullOrEmpty()) {
-                            shelf.copy(items = fullItems)
-                        } else {
-                            shelf
+                    when {
+                        moreBrowseId == null -> shelf
+                        moreBrowseId.startsWith("MPAD") || shelf.items.all { it.browseId?.startsWith("MPRE") == true } ->
+                            discographyShelf(shelf, ownIds) { token ->
+                                if (token == null) Innertube.browse(moreBrowseId, shelf.moreParams)
+                                else Innertube.browseContinuation(token)
+                            }
+                        else -> {
+                            val fullItems = runCatching { itemsPaged(moreBrowseId, shelf.moreParams) }.getOrNull()
+                            if (fullItems.isNullOrEmpty()) shelf else shelf.copy(items = fullItems)
                         }
-                    } else {
-                        shelf
                     }
                 }
             }
             val fullSongs = fullSongsDeferred.await()
-            val fullShelves = shelvesDeferred.awaitAll().map { it.ownReleases() }
+            val fullShelves = shelvesDeferred.awaitAll().filter { it.items.isNotEmpty() }
             val resolvedSongs = if (!fullSongs.isNullOrEmpty()) fullSongs else page.songs
             page.copy(songs = resolvedSongs, sections = fullShelves)
         }

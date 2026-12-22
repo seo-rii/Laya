@@ -248,7 +248,8 @@ internal suspend fun loadDetail(base: DetailPage): DetailPage {
     return if (base.type == BrowseType.ARTIST) {
         YtMusicRepository.artistPage(base.browseId).fold({ p ->
             base.copy(
-                songs = if (p.songs.isEmpty()) UiState.Error(getString(Res.string.no_tracks_here)) else UiState.Success(p.songs.withArt(fallback ?: p.thumbnailUrl)),
+                songs = if (p.songs.isEmpty() && p.sections.isEmpty()) UiState.Error(getString(Res.string.no_tracks_here))
+                    else UiState.Success(p.songs.withArt(fallback ?: p.thumbnailUrl)),
                 sections = p.sections,
                 thumbnailUrl = p.thumbnailUrl ?: fallback,
                 title = p.name ?: base.title,
@@ -264,6 +265,7 @@ internal suspend fun loadDetail(base: DetailPage): DetailPage {
             val header = p.header
             base.copy(
                 songs = if (p.songs.isEmpty()) UiState.Error(getString(Res.string.no_tracks_here)) else UiState.Success(p.songs.withArt(fallback ?: header?.thumbnailUrl)),
+                sections = listOfNotNull(p.otherVersions),
                 suggestedSongs = p.suggested.withArt(fallback ?: header?.thumbnailUrl),
                 continuation = p.continuation,
                 description = p.description,

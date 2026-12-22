@@ -77,6 +77,9 @@
     </plurals>
     <string name="songs">গান</string>
     <string name="artists">শিল্পী</string>
+    <string name="discography">ডিস্কোগ্রাফি</string>
+    <string name="singles">সিঙ্গল</string>
+    <string name="eps">EP</string>
     <string name="albums">অ্যালবাম</string>
     <string name="no_album_metadata">এই গানগুলোর কোনোটিতেই অ্যালবামের নাম নেই।</string>
     <string name="search_empty">YouTube Music-এ লাখো গান খুঁজুন।</string>

@@ -54,6 +54,9 @@
     </plurals>
     <string name="songs">Músicas</string>
     <string name="artists">Artistas</string>
+    <string name="discography">Discografia</string>
+    <string name="singles">Singles</string>
+    <string name="eps">EPs</string>
     <string name="albums">Álbuns</string>
     <string name="no_album_metadata">Nenhuma dessas faixas indica a qual álbum pertence.</string>
     <string name="search_empty">Pesquise milhões de músicas no YouTube Music.</string>

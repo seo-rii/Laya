@@ -264,6 +264,20 @@ class DesktopPlaybackEngine(
         )
     }
 
+    /** [load] for the track already chosen, which leaves the one after it chosen too. */
+    private fun reload(song: Song, playWhenReady: Boolean, startAtMs: Long) {
+        val next = nextSong
+        load(song, playWhenReady, startAtMs)
+        if (next != null) prepareNext(next)
+    }
+
+    /**
+     * The request behind the track on screen. From a blend's midpoint that is the incoming deck's: the
+     * outgoing one is about to be retired, along with anything asked for under it.
+     */
+    private fun shownRequest(): DesktopResolution =
+        (if (displaySwitched) resolutions.next else null) ?: resolutions.current
+
     /**
      * Sources that handed over a URL they could not actually serve, by track.
      *
@@ -527,7 +541,7 @@ class DesktopPlaybackEngine(
         current?.takeIf { it.song.videoId == from.videoId }?.let { versionStreams[from.videoId] = it.stream }
         val kept = versionStreams[target.videoId]
         val t0 = System.currentTimeMillis()
-        val request = resolutions.current
+        val request = shownRequest()
         val reported = AtomicBoolean()
         fun finish(swapped: Boolean) {
             if (!reported.compareAndSet(false, true)) return
@@ -586,10 +600,11 @@ class DesktopPlaybackEngine(
         val song = current.song ?: return
         if (forceSourceRefresh) DesktopAddonSource.clearCompletedTrackCalls()
         if (current.isLoading || current.canRetry) {
-            load(song, current.canRetry || playOnOpen, current.positionMs)
+            reload(song, current.canRetry || playOnOpen, current.positionMs)
             return
         }
-        val request = resolutions.replaceCurrent()
+        upgradeJob?.cancel()
+        val request = if (displaySwitched) shownRequest() else resolutions.replaceCurrent()
         searchingBetterFor = null
         _state.update { it.copy(searchingBetter = false) }
         DesktopTrackLog.log(
@@ -634,7 +649,7 @@ class DesktopPlaybackEngine(
             refusedSources.remove(song.videoId)
             DesktopSourceRegistry.forgetDirectMisses(song.videoId)
             DesktopAddonSource.clearCompletedTrackCalls()
-            load(song, playWhenReady = true, startAtMs = state.positionMs)
+            reload(song, playWhenReady = true, startAtMs = state.positionMs)
             return
         }
         playOnOpen = true
@@ -680,10 +695,19 @@ class DesktopPlaybackEngine(
         DesktopSourceRegistry.forgetDirectMisses()
         val state = _state.value
         if (state.isLoading && state.song != null) {
-            load(state.song, playOnOpen, state.positionMs)
+            reload(state.song, playOnOpen, state.positionMs)
+            return
+        }
+        val wanted = searchingBetterFor
+        val request = resolutions.replaceCurrent()
+        searchingBetterFor = null
+        // Past a blend's midpoint the track on screen belongs to the next deck, whose search goes on.
+        if (displaySwitched) return
+        if (state.song != null && state.song.videoId == wanted) {
+            // Still playing a stand-in: carry on looking, now among the sources there are.
+            searchingBetterFor = wanted
+            watchForUpgrade(request, state.song, kotlinx.coroutines.CompletableDeferred(null))
         } else {
-            resolutions.replaceCurrent()
-            searchingBetterFor = null
             _state.update { it.copy(searchingBetter = false) }
         }
     }
@@ -901,6 +925,7 @@ class DesktopPlaybackEngine(
         runCatching { thread.join(timeoutMs) }
     }
 
+    @Synchronized
     private fun clearUpcoming() {
         resolutions.clearNext()
         nextSong = null
@@ -1382,9 +1407,12 @@ class DesktopPlaybackEngine(
         onEnded()
     }
 
+    @Synchronized
     private fun promoteUpcoming() {
         val incoming = upcoming ?: return
-        resolutions.promote(incoming.request)
+        // A queue edit retires the request immediately. ClearUpcoming closes its decoder
+        // on the next audio-thread pass, so the old deck can still be here at handoff.
+        if (!resolutions.promote(incoming.request)) return
         val plan = activePlan
         activePlan = null
         transitionEcho = null
@@ -1448,7 +1476,9 @@ class DesktopPlaybackEngine(
      * untouched and keeps blending to the end; [promoteUpcoming] then only retires the
      * outgoing decoder.
      */
+    @Synchronized
     private fun switchDisplay(incoming: Track) {
+        if (incoming.request !== resolutions.next || !incoming.request.isActive) return
         synchronized(blendLock) { displaySwitched = true }
         DesktopTrackLog.log("blend midpoint: showing '${incoming.song.title}'")
         publishTrack(incoming, isPlaying = !paused, positionUs = incomingHeardUs(incoming))

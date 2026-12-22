@@ -81,6 +81,13 @@ class AddonClient(rawBaseUrl: String, userAgent: String = "", apiKey: String = "
     @Volatile
     private var quietUntilMs = 0L
 
+    /**
+     * Until then a failing addon is asked once rather than three times. Each question starts with the
+     * manifest, so the waits would otherwise be served twice over for every track.
+     */
+    @Volatile
+    private var failingUntilMs = 0L
+
     // ── Manifest ──────────────────────────────────────────────────────────
 
     /**
@@ -402,7 +409,7 @@ class AddonClient(rawBaseUrl: String, userAgent: String = "", apiKey: String = "
      * to log as a fault.
      */
     private suspend fun body(url: String): String = withContext(ioDispatcher) {
-        var attempt = 0
+        var attempt = if (currentTimeMillis() < failingUntilMs) ADDON_RETRIES else 0
         while (true) {
             (quietUntilMs - currentTimeMillis()).takeIf { it > 0 }?.let {
                 TrackLog.d(TAG, "  ⏳ addon cooling down after a 429; ${redact(url)} waits ${it}ms")
@@ -427,6 +434,7 @@ class AddonClient(rawBaseUrl: String, userAgent: String = "", apiKey: String = "
             val wait = response.let {
                 when {
                     response.isSuccessful -> {
+                        failingUntilMs = 0L
                         val took = currentTimeMillis() - sentAt
                         if (took >= SLOW_CALL_MS) TrackLog.d(TAG, "  🐢 addon answered ${redact(url)} in ${took}ms")
                         return@withContext response.text().takeIf { it.isNotBlank() }
@@ -436,7 +444,10 @@ class AddonClient(rawBaseUrl: String, userAgent: String = "", apiKey: String = "
                     else -> addonRetryDelayMs(response.code, response.header("Retry-After"), attempt)
                         ?: when {
                             response.code == 429 -> throw AddonUnavailable("This addon is rate limiting Laya", 429)
-                            response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}", response.code)
+                            response.code >= 500 -> {
+                                failingUntilMs = currentTimeMillis() + ADDON_FAILING_MS
+                                throw AddonUnavailable("HTTP ${response.code}", response.code)
+                            }
                             else -> throw AddonException("HTTP ${response.code}")
                         }
                 }
@@ -464,6 +475,7 @@ class AddonClient(rawBaseUrl: String, userAgent: String = "", apiKey: String = "
         searches.clear()
         streams.clear()
         quietUntilMs = 0L
+        failingUntilMs = 0L
     }
 
     /**
@@ -478,6 +490,7 @@ class AddonClient(rawBaseUrl: String, userAgent: String = "", apiKey: String = "
     fun clearCompletedTrackCalls() {
         searches.clearCompleted()
         streams.clearCompleted()
+        failingUntilMs = 0L
     }
 
     /** Parts joined length-prefixed, so no byte a part may contain can act as a delimiter. */

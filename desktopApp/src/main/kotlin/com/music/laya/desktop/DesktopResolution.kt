@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -72,10 +73,11 @@ internal class DesktopDeckResolutions(private val parent: CoroutineScope) {
     }
 
     @Synchronized
-    fun promote(request: DesktopResolution) {
-        if (next !== request) return
+    fun promote(request: DesktopResolution): Boolean {
+        if (next !== request || !request.isActive) return false
         current.cancel()
         current = request
         next = null
+        return true
     }
 }

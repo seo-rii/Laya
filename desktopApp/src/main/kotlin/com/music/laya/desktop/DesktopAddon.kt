@@ -6,6 +6,8 @@ import com.music.laya.data.SourceHttpFailure
 import com.music.laya.data.model.SearchFilter
 import com.music.laya.data.model.SearchResult
 import com.music.laya.data.model.Song
+import com.music.laya.data.sources.addon.ADDON_FAILING_MS
+import com.music.laya.data.sources.addon.ADDON_RETRIES
 import com.music.laya.data.sources.addon.addonRetryDelayMs
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -289,6 +291,13 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
     @Volatile
     private var quietUntilMs = 0L
 
+    /**
+     * Until then a failing addon is asked once rather than three times. Each question starts with the
+     * manifest, so the waits would otherwise be served twice over for every track.
+     */
+    @Volatile
+    private var failingUntilMs = 0L
+
     /** What the addon says it is, or a failure explaining why it cannot be used. */
     suspend fun manifest(): Result<DesktopAddonManifest> = manifests.get(baseUrl) {
         fetch<DesktopAddonManifest>(manifestUrl(baseUrl)).mapCatching { manifest ->
@@ -344,12 +353,14 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
         searches.clear()
         streams.clear()
         quietUntilMs = 0L
+        failingUntilMs = 0L
     }
 
     /** Forces a real retry for completed track calls while retaining work already on the wire. */
     fun clearCompletedTrackCalls() {
         searches.clearCompleted()
         streams.clearCompleted()
+        failingUntilMs = 0L
     }
 
     /** The query parameters that travel with every request. */
@@ -460,7 +471,7 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
 
     /** One GET, with the addon's own back-pressure honoured. */
     private suspend fun body(url: String): String = withContext(Dispatchers.IO) {
-        var attempt = 0
+        var attempt = if (System.currentTimeMillis() < failingUntilMs) ADDON_RETRIES else 0
         while (true) {
             (quietUntilMs - System.currentTimeMillis()).takeIf { it > 0 }?.let { delay(it) }
 
@@ -474,13 +485,19 @@ internal class DesktopAddonClient(rawBaseUrl: String, userAgent: String = "", ap
             }
             val code = response.status.value
             val wait = when {
-                code in 200..299 -> return@withContext response.bodyAsText().takeIf { it.isNotBlank() }
-                    ?: throw DesktopAddonException("Empty response")
+                code in 200..299 -> {
+                    failingUntilMs = 0L
+                    return@withContext response.bodyAsText().takeIf { it.isNotBlank() }
+                        ?: throw DesktopAddonException("Empty response")
+                }
                 code == 404 -> throw DesktopAddonNotFound()
                 else -> addonRetryDelayMs(code, response.headers["Retry-After"], attempt)
                     ?: when {
                         code == 429 -> throw DesktopAddonUnavailable("This addon is rate limiting Laya", 429)
-                        code >= 500 -> throw DesktopAddonUnavailable("HTTP $code", code)
+                        code >= 500 -> {
+                            failingUntilMs = System.currentTimeMillis() + ADDON_FAILING_MS
+                            throw DesktopAddonUnavailable("HTTP $code", code)
+                        }
                         else -> throw DesktopAddonException("HTTP $code")
                     }
             }

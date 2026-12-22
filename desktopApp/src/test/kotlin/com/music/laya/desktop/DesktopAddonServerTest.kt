@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
@@ -49,6 +50,31 @@ class DesktopAddonServerTest {
         }
     }
 
+    @Test
+    fun `an addon that is down serves its retries once, not for every question`() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val calls = AtomicInteger()
+        val down = AtomicBoolean(true)
+        server.createContext("/") { exchange ->
+            calls.incrementAndGet()
+            val body = """{"id":"demo","resources":["search"],"tracks":[{"id":"1","title":"Track"}]}""".toByteArray()
+            exchange.sendResponseHeaders(if (down.get()) 503 else 200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val client = DesktopAddonClient("http://127.0.0.1:${server.address.port}")
+            assertTrue(client.search("one", "LOSSLESS").isFailure)
+            // Three for the manifest, and then the search is only asked once.
+            assertEquals(4, calls.getAndSet(0))
+            assertTrue(client.search("two", "LOSSLESS").isFailure)
+            assertEquals(2, calls.getAndSet(0))
+            down.set(false)
+            assertEquals("Track", client.search("two", "LOSSLESS").getOrThrow().single().title)
+        } finally {
+            server.stop(0)
+        }
+    }
 
     @Test
     fun `an addon supplies searchable tracks and a playable stream`() = runBlocking {

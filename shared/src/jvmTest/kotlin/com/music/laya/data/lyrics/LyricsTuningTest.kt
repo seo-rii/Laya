@@ -32,7 +32,7 @@ class LyricsTuningTest {
         assertEquals(300, reopened.offset(sheet()))
         assertEquals(-600, reopened.offset(other))
         assertEquals(0, reopened.offset(sheet(song = "other")))
-        assertEquals(0, reopened.offset(sheet(source = null)))
+        assertEquals(0, reopened.offset(sheet(source = LyricsSource.LRCLIB)))
         reopened.setOffset(sheet(), 0)
         assertEquals(0, reopened.offset(sheet()))
         assertEquals(-600, reopened.offset(other))
@@ -58,8 +58,37 @@ class LyricsTuningTest {
         tuning.setOffset(sheet(), 250)
         fun revised(line: LyricLine) = sheet(lines = listOf(original.first(), line, original.last()))
         assertEquals(250, tuning.offset(revised(original[1].copy(text = "수정"))))
-        assertEquals(0, tuning.offset(revised(original[1].copy(timeMs = 2_001))))
-        assertEquals(0, tuning.offset(revised(original[1].copy(words = listOf(LyricWord(2_101, 2_900, "가사"))))))
+        assertEquals(0, tuning.offset(revised(original[1].copy(timeMs = 2_010))))
+    }
+
+    @Test
+    fun aDownloadsSavedLyricsShareTheProvidersCorrection() {
+        val streamed = listOf(
+            LyricLine(0, ""),
+            LyricLine(
+                12_345, "Hello there",
+                listOf(LyricWord(12_345, 12_801, "Hello"), LyricWord(12_907, 13_456, "there")),
+                sungUntilMs = 13_456,
+                background = LyricLine(13_501, "(there)", listOf(LyricWord(13_501, 13_999, "(there)"))),
+            ),
+            LyricLine(14_001, ""),
+            LyricLine(15_678, "Goodbye", listOf(LyricWord(15_678, 16_789, "Goodbye"))),
+        )
+        val tuning = LyricsTuning(MapSettings())
+        for (text in listOf(streamed.toLrc(), streamed.toEnhancedLrc())) {
+            val provider = sheet(lines = streamed)
+            val saved = sheet(source = null, lines = assertNotNull(TagLyrics.linesOf(text)).withBackgroundVocals())
+            tuning.setOffset(provider, 500)
+            assertEquals(500, tuning.offset(saved))
+            tuning.setOffset(saved, -250)
+            assertEquals(-250, tuning.offset(provider))
+            tuning.setOffset(saved, 0)
+            assertEquals(0, tuning.offset(saved))
+            assertEquals(0, tuning.offset(provider))
+            tuning.setOffset(saved, 125)
+            assertEquals(125, tuning.offset(provider))
+            tuning.setOffset(provider, 0)
+        }
     }
 
     @Test

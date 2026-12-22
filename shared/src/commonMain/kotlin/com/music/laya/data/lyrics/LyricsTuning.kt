@@ -6,34 +6,34 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** A correction belongs to one provider's timing, independent of the displayed translation. */
-data class LyricTimeline private constructor(internal val key: String, internal val timing: Long) {
+data class LyricTimeline private constructor(
+    internal val trackId: String,
+    internal val provider: LyricsSource?,
+    internal val timing: Long,
+) {
+    internal val key: String get() = keyFor(provider)
+
+    /**
+     * Where this sheet's correction may be stored, its own key first. A download keeps its lyrics as LRC and
+     * they come back with no provider to name, so the saved copy and the provider's own sheet look under each
+     * other's key: [timing] is what says they are the same sheet.
+     */
+    internal val keys: List<String> get() =
+        listOf(key) + if (provider == null) LyricsSource.entries.map(::keyFor) else listOf(keyFor(null))
+
+    private fun keyFor(source: LyricsSource?) = "lyrics_shift_${source?.name ?: "saved"}_$trackId"
+
     companion object {
         fun from(trackId: String, provider: LyricsSource?, lines: List<LyricLine>?): LyricTimeline? {
             if (trackId.isBlank() || lines.isNullOrEmpty() || lines.none { it.timeMs > 0L }) return null
             // One bounded value per track/provider. A new sheet invalidates an old correction
             // even if its first and last lines happen to start at exactly the same times.
+            // Only what an LRC file carries across counts: when each sung line starts, in centiseconds.
+            // Word ends, syllables and short gaps do not survive the trip through a saved download.
             var hash = 17L
-            fun add(time: Long) { hash = hash * 1_000_003 + time }
-            fun addLine(line: LyricLine) {
-                add(line.timeMs)
-                add(line.sungUntilMs ?: -1L)
-                add(line.words.size.toLong())
-                for (word in line.words) {
-                    add(word.startMs)
-                    add(word.endMs)
-                    add(word.syllables.size.toLong())
-                    for (part in word.syllables) {
-                        add(part.startMs)
-                        add(part.endMs)
-                    }
-                }
-            }
-            for (line in lines) {
-                addLine(line)
-                add(if (line.background == null) 0L else 1L)
-                line.background?.let(::addLine)
-            }
-            return LyricTimeline("lyrics_shift_${provider?.name ?: "saved"}_$trackId", hash)
+            lines.filter { it.text.isNotBlank() }.map { it.timeMs / 10 }.sorted()
+                .forEach { hash = hash * 1_000_003 + it }
+            return LyricTimeline(trackId, provider, hash)
         }
     }
 }
@@ -51,18 +51,21 @@ class LyricsTuning(private val settings: Settings) {
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision
 
-    fun offset(timeline: LyricTimeline?): Int {
-        if (timeline == null) return 0
-        val saved = settings.getStringOrNull(timeline.key) ?: return 0
-        if (saved.substringBefore(':').toLongOrNull() != timeline.timing) return 0
-        return saved.substringAfter(':', "").toIntOrNull()?.bounded() ?: 0
-    }
+    fun offset(timeline: LyricTimeline?): Int = timeline?.let(::stored)?.second ?: 0
 
     fun setOffset(timeline: LyricTimeline, value: Int) {
+        // Changed where it was found, so resetting a download's lyrics also resets the provider's copy of them.
+        val key = stored(timeline)?.first ?: timeline.key
         val ms = value.bounded()
-        if (ms == 0) settings.remove(timeline.key)
-        else settings.putString(timeline.key, "${timeline.timing}:$ms")
+        if (ms == 0) settings.remove(key)
+        else settings.putString(key, "${timeline.timing}:$ms")
         _revision.value++
+    }
+
+    private fun stored(timeline: LyricTimeline): Pair<String, Int>? = timeline.keys.firstNotNullOfOrNull { key ->
+        val saved = settings.getStringOrNull(key) ?: return@firstNotNullOfOrNull null
+        if (saved.substringBefore(':').toLongOrNull() != timeline.timing) return@firstNotNullOfOrNull null
+        saved.substringAfter(':', "").toIntOrNull()?.let { key to it.bounded() }
     }
 
     private val _appearance = MutableStateFlow(readAppearance())

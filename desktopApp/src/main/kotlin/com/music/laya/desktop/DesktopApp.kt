@@ -622,6 +622,7 @@ fun LayaDesktopApp() {
     var searchSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     // Playable rows for the half-typed query, shown under the text completions.
     var searchTypeahead by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
+    var searchTypeaheadQuery by remember { mutableStateOf("") }
     // False while the query is being set *by* the app.
     var searchTyping by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
@@ -1591,10 +1592,11 @@ fun LayaDesktopApp() {
 
     fun playPrevious() {
         if (DesktopListenTogether.state.value.controlsLocked) return
-        val positionMs = playbackEngine.state.value.positionMs
+        val playback = playbackEngine.state.value
 
-        // After 10 seconds, Previous restarts the current song.
-        if (positionMs > BACK_RESTARTS_AFTER_MS) {
+        // After 10 seconds, Previous restarts the current song. One still opening at a saved position,
+        // or that failed to, has nothing playing to restart.
+        if (playback.positionMs > BACK_RESTARTS_AFTER_MS && !playback.isLoading && !playback.canRetry) {
             playbackEngine.seekTo(0L)
             partySyncHolder[0]?.onLocalIntent()
             return
@@ -2818,10 +2820,9 @@ fun LayaDesktopApp() {
     /** Typing, from the page's field or the sidebar's: the typeahead follows, and an empty field goes back to recents. */
     fun editQuery(text: String) {
         if (text != query) {
+            // The suggestions stay until the new text's arrive: cleared here, they would blink with every key.
             searchRequests.cancel()
             searchLoading = false
-            searchTypeahead = emptyList()
-            searchSuggestions = emptyList()
             searchCommitted = false
             searchRows = emptyList()
             searchError = null
@@ -2874,7 +2875,8 @@ fun LayaDesktopApp() {
         searchSuggestions = emptyList()
         // Submitting is picking the first track the typeahead offered, as on the phone — or, with
         // none, the first the results bring back.
-        val typedHit = searchTypeahead.firstNotNullOfOrNull { row ->
+        // The rows on screen may still be an earlier keystroke's.
+        val typedHit = if (searchTypeaheadQuery.trim() != q) null else searchTypeahead.firstNotNullOfOrNull { row ->
             when (row) {
                 is SearchResult.TopTrack -> row.song
                 is SearchResult.Track -> row.song
@@ -2932,6 +2934,7 @@ fun LayaDesktopApp() {
         val media = DesktopSearchClient.searchTypeahead(q)
         if (isActive && q == query && searchTyping && !searchAddons) {
             searchTypeahead = media.getOrDefault(emptyList()).take(TYPEAHEAD_MEDIA_LIMIT)
+            searchTypeaheadQuery = q
         }
     }
 

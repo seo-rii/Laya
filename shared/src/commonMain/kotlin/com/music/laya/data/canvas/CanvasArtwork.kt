@@ -1,6 +1,6 @@
 package com.music.laya.data.canvas
 
-import com.music.laya.data.foldLatinAccents
+import com.music.laya.data.foldAccents
 import com.music.laya.data.normalizeMusicText
 
 /**
@@ -70,14 +70,17 @@ data class CanvasArtwork(
  * "Beyonce Crazy in Love feat Jay Z". Fold all three away before comparing.
  */
 fun String.normalizeForMatch(): String =
-    foldLatinAccents(normalizeMusicText(this)).replace(NON_NAME, " ").trim()
+    foldAccents(normalizeMusicText(this)).replace(NON_NAME, " ").trim()
 
 // Keep marks such as Devanagari vowel signs, which NFKC cannot compose into letters.
 private val NON_NAME = Regex("""[^\p{L}\p{M}\p{N}]+""")
 
 fun String.matchesCanvasName(other: String): Boolean {
     val name = normalizeForMatch()
-    return name.isNotEmpty() && name == other.normalizeForMatch()
+    if (name != other.normalizeForMatch()) return false
+    // An album called "?" or "=" is all punctuation, and is only itself.
+    return name.isNotEmpty() ||
+        normalizeMusicText(this).trim().let { it.isNotEmpty() && it == normalizeMusicText(other).trim() }
 }
 
 /** Spotify and Tidal return an array of artist names, one entry per credit. */

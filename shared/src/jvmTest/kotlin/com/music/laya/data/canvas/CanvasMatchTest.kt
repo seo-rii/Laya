@@ -58,6 +58,15 @@ class CanvasMatchTest {
     }
 
     @Test
+    fun `an album named by a symbol is only itself`() {
+        val clip = CanvasArtwork("u", title = "Moonlight", artist = "XXXTENTACION", album = "?")
+        assertTrue(clip.matches("Moonlight", "XXXTENTACION", "?"))
+        assertTrue(clip.matches("Moonlight", "XXXTENTACION", "？"))
+        assertFalse(clip.matches("Moonlight", "XXXTENTACION", "="))
+        assertFalse(clip.matches("Moonlight", "XXXTENTACION", "17"))
+    }
+
+    @Test
     fun `whole band names and full width collaboration markers keep the right credits`() {
         assertTrue(canvasMatches("夜", listOf("Earth, Wind & Fire"), "夜", "Earth, Wind & Fire"))
         assertTrue(canvasMatches("夜", listOf("뷔", "林"), "夜", "뷔 ｘ 林"))

@@ -1,6 +1,6 @@
 package com.music.laya.data.model
 
-import com.music.laya.data.foldLatinAccents
+import com.music.laya.data.foldAccents
 import com.music.laya.data.normalizeMusicText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -13,7 +13,7 @@ import kotlinx.atomicfu.locks.synchronized
  * distinct when opening a channel by name.
  */
 fun normalizedArtistName(raw: String): String =
-    foldLatinAccents(normalizeMusicText(raw))
+    foldAccents(normalizeMusicText(raw))
         .replace(REPEATED_SPACE, " ")
         .trim()
 

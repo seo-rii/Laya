@@ -556,7 +556,10 @@ abstract class BuildWireGuard @Inject constructor(private val runner: ExecOperat
             appendLine("Laya WireGuard helper — third-party notices")
             appendLine()
             appendLine("Go runtime and standard library ${go("env", "GOVERSION")}")
-            appendLine(File(go("env", "GOROOT"), "LICENSE").readText().trimEnd())
+            // Distributions such as Debian and NixOS package Go without its licence text.
+            val goLicense = File(go("env", "GOROOT"), "LICENSE").takeIf { it.isFile }
+                ?: moduleDir.get().file("GO-LICENSE").asFile
+            appendLine(goLicense.readText().trimEnd())
             for (dependency in dependencies) {
                 // Module paths and versions cannot contain spaces. A cache directory can.
                 val (name, version, path) = dependency.split(' ', limit = 3)

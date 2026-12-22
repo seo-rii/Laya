@@ -1,6 +1,6 @@
 package com.music.laya.data.sources
 
-import com.music.laya.data.foldLatinAccents
+import com.music.laya.data.foldAccents
 import com.music.laya.data.model.Song
 import com.music.laya.data.normalizeMusicText
 import kotlin.math.abs
@@ -24,7 +24,7 @@ internal class RecordingIdentity(val song: Song) {
     private val droppedWords by lazy(LazyThreadSafetyMode.NONE) {
         val raw = keyText(song.title)
         val words = TrackMatcher.identityWords(raw) -
-            TrackMatcher.parseTitle(raw, song.artist).words.map(::foldLatinAccents).toSet()
+            TrackMatcher.parseTitle(raw, song.artist).words.map(::foldAccents).toSet()
         // The year of a remaster says nothing about the recording.
         if (remaster.containsMatchIn(raw)) words.filterNotTo(mutableSetOf()) { year.matches(it) } else words
     }
@@ -87,7 +87,7 @@ internal class RecordingIdentity(val song: Song) {
             val parts = TrackMatcher.parseTitle(text, artist)
             // "With You" and "(OK)" are nothing but a guest credit or an aside to the parser. Keep them whole.
             if (parts.core.isEmpty()) return TrackMatcher.identityWords(text).joinToString(" ")
-            return (listOf(foldLatinAccents(parts.core)) + parts.versions).joinToString(" ")
+            return (listOf(foldAccents(parts.core)) + parts.versions).joinToString(" ")
         }
 
         fun artistNames(raw: String): Set<String> {

@@ -28,6 +28,29 @@ class TrackMatcherTest {
     }
 
     @Test
+    fun aSingleCharacterNameMatchesItselfBesideItsLatinSpelling() {
+        assertTrue(TrackMatcher.sharesArtist("비", "비 (RAIN)"))
+        assertTrue(TrackMatcher.sharesArtist("嵐 ARASHI", "嵐"))
+        assertFalse(TrackMatcher.sharesArtist("X", "Malcolm X"))
+        assertFalse(TrackMatcher.sharesArtist("林", "林 俊杰 JJ Lin"))
+    }
+
+    @Test
+    fun marksThatAreLeftOffInWritingDoNotSeparateTitlesOrArtists() {
+        for ((written, plain) in listOf(
+            "نسّم علينا الهوى" to "نسم علينا الهوى",
+            "ज़िन्दगी" to "जिन्दगी",
+            "שָׁלוֹם" to "שלום",
+            "Σ' αγαπώ" to "Σ' ΑΓΑΠΩ",
+            "Can´t Stop" to "Can't Stop",
+            "Song™" to "Song",
+        )) {
+            assertTrue(TrackMatcher.matches(Song("v", written, "محمّد عبده", null), plain, "محمد عبده"), written)
+        }
+        assertFalse(TrackMatcher.matches(Song("v", "काला", "माता", null), "किला", "माता"))
+    }
+
+    @Test
     fun cjkTitleIdentityKeepsSpeechSoundsAndDropsUploadLabels() {
         val song = Song("v", "밤", "아이유", null)
         assertTrue(TrackMatcher.matches(song, "밤 Official Audio", "아이유"))

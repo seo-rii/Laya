@@ -95,6 +95,11 @@
     <string name="d_voice_search">음성 검색</string>
     <string name="d_voice_search_language">음성 검색 언어</string>
     <string name="d_voice_search_language_auto">자동</string>
+    <string name="d_display_scale">화면 배율</string>
+    <string name="d_renderer">렌더링 백엔드</string>
+    <string name="d_renderer_active">사용 중</string>
+    <string name="d_renderer_restart">Laya를 다시 시작하면 적용됩니다</string>
+    <string name="d_renderer_software">소프트웨어</string>
     <string name="d_voice_download">다운로드(%1$s MB)</string>
     <string name="d_voice_downloading">다운로드 중 %1$s%%</string>
     <string name="d_voice_download_failed">다운로드 실패, 다시 시도하세요</string>

@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.window.Window
@@ -31,6 +32,23 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.painterResource
 
 fun main() {
+    val owner = try {
+        DesktopSingleInstance.acquire(
+            desktopConfigDirectory().resolve("instance"),
+            answering = { !DesktopWindowVisibility.quitting },
+        ) {
+            java.awt.EventQueue.invokeLater { DesktopWindowVisibility.show() }
+        } ?: return
+    } catch (error: java.io.IOException) {
+        // A read-only configuration directory should not prevent the player from opening.
+        DesktopTrackLog.log("Single-instance mode unavailable: ${error.message}")
+        null
+    }
+    owner.use { launchDesktop() }
+}
+
+private fun launchDesktop() {
+    DesktopDisplaySettings.installRenderer()
     // Before any WebView exists, so the sign-in window can start over with an empty jar.
     DesktopWebCookies.install()
     DesktopLossless.install()
@@ -128,12 +146,25 @@ private fun desktopMain() = application {
         transparent = DesktopWindowBackdrop.available,
         resizable = true,
         // Every key, before the page and whether or not anything on it has focus — see [DesktopShortcuts].
-        onPreviewKeyEvent = { DesktopShortcuts.handler?.invoke(it) == true },
+        onPreviewKeyEvent = { DesktopDisplaySettings.handleShortcut(it) || DesktopShortcuts.handler?.invoke(it) == true },
     ) {
         val composeWindow = window
         val openingSize = remember { state.size }
+        val baseDensity = LocalDensity.current
+        val scale by DesktopDisplaySettings.scale.collectAsState()
+        LaunchedEffect(composeWindow, baseDensity, scale) {
+            // AWT sizes already include the monitor scale. Apply only the listener's extra zoom.
+            val screen = composeWindow.graphicsConfiguration
+            val insets = Toolkit.getDefaultToolkit().getScreenInsets(screen)
+            composeWindow.minimumSize = Dimension(
+                (MIN_WINDOW_WIDTH_DP * scale / 100).roundToInt().coerceAtMost(screen.bounds.width - insets.left - insets.right),
+                (MIN_WINDOW_HEIGHT_DP * scale / 100).roundToInt().coerceAtMost(screen.bounds.height - insets.top - insets.bottom),
+            )
+        }
         LaunchedEffect(composeWindow) {
             DesktopWindowVisibility.attachWindow(composeWindow)
+            composeWindow.onRenderApiChanged { DesktopDisplaySettings.reportRenderer(composeWindow.renderApi.name) }
+            DesktopDisplaySettings.reportRenderer(composeWindow.renderApi.name)
             // AWT's default is white, and it is what shows for the frame or two a moved or resized
             // window takes to repaint: a white band along its edges.
             // Not over a transparent window, whose clear background is what the material shows
@@ -147,13 +178,6 @@ private fun desktopMain() = application {
                 (composeWindow.contentPane as? javax.swing.JComponent)?.isOpaque = false
                 composeWindow.rootPane.isOpaque = false
             }
-            // AWT window sizes are logical points, the same unit as Compose's dp — the display
-            // scale is already applied. Multiplying by it doubled both sizes on a Retina screen,
-            // which pushed the window past a 13-inch MacBook's display.
-            composeWindow.minimumSize = Dimension(
-                MIN_WINDOW_WIDTH_DP.roundToInt(),
-                MIN_WINDOW_HEIGHT_DP.roundToInt(),
-            )
             // Setting AWT's minimum during the first composition can resize the native peer to
             // that minimum without updating Compose's state. Compose would then keep laying out a
             // 1220dp surface inside a 900dp window, cropping the right edge and putting its resize
@@ -202,6 +226,7 @@ private fun desktopMain() = application {
         CompositionLocalProvider(
             LocalDesktopWindowActions provides actions,
             LocalDesktopWindowScope provides this,
+            LocalDensity provides DesktopScale.apply(baseDensity, scale),
         ) {
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 LayaDesktopApp()
@@ -221,12 +246,14 @@ private const val MIN_WINDOW_HEIGHT_DP = 400.0
 /** Desktop's own key for [AiSongs.hide], which the phone keeps in AppSettings. */
 internal const val KEY_HIDE_AI_SONGS = "hide_ai_songs"
 
+private fun desktopConfigDirectory(): java.nio.file.Path = java.nio.file.Path.of(
+    System.getenv("XDG_CONFIG_HOME")?.takeIf(String::isNotBlank) ?: "${System.getProperty("user.home")}/.config",
+    "laya",
+)
+
 /** The shared settings, kept in `~/.config/laya/app-settings.properties` and written on each change. */
 private fun desktopAppSettingsStore(): com.russhwolf.settings.Settings {
-    val dir = java.nio.file.Path.of(
-        System.getenv("XDG_CONFIG_HOME")?.takeIf(String::isNotBlank) ?: "${System.getProperty("user.home")}/.config",
-        "laya",
-    )
+    val dir = desktopConfigDirectory()
     val file = dir.resolve("app-settings.properties")
     val properties = java.util.Properties()
     runCatching { java.nio.file.Files.newInputStream(file).use(properties::load) }

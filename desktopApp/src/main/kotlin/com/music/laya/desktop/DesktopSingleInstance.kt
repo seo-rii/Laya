@@ -2,6 +2,7 @@ package com.music.laya.desktop
 
 import java.io.IOException
 import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
 import java.nio.channels.OverlappingFileLockException
 import java.nio.file.ClosedWatchServiceException
 import java.nio.file.FileAlreadyExistsException
@@ -12,6 +13,7 @@ import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
 import java.nio.file.WatchService
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** One player per profile. The OS releases the lock even if the process exits unexpectedly. */
@@ -21,33 +23,31 @@ internal class DesktopSingleInstance private constructor(
     private val listener: Thread,
 ) : AutoCloseable {
     companion object {
-        /** A second launch leaves a single pending request for the existing player's window. */
-        fun acquire(directory: Path, onReopen: () -> Unit): DesktopSingleInstance? =
-            acquire(directory, { directory.fileSystem.newWatchService() }, onReopen)
+        private const val HANDOVER_SECONDS = 10L
+
+        /**
+         * A second launch leaves a single pending request for the existing player's window. While [answering]
+         * is false that player is quitting and leaves the request alone, and the launch takes its place.
+         */
+        fun acquire(
+            directory: Path,
+            answering: () -> Boolean = { true },
+            onReopen: () -> Unit,
+        ): DesktopSingleInstance? =
+            acquire(directory, { directory.fileSystem.newWatchService() }, answering, onReopen)
 
         internal fun acquire(
             directory: Path,
             newWatcher: () -> WatchService,
+            answering: () -> Boolean,
             onReopen: () -> Unit,
         ): DesktopSingleInstance? {
             Files.createDirectories(directory)
             val request = directory.resolve("activate")
             val channel = FileChannel.open(directory.resolve("player.lock"), CREATE, WRITE, NOFOLLOW_LINKS)
             try {
-                val lock = try {
-                    channel.tryLock()
-                } catch (_: OverlappingFileLockException) {
-                    null
-                }
-                if (lock == null) {
+                if (channel.lockIfFree() == null && !takeOver(channel, request)) {
                     channel.close()
-                    try {
-                        Files.createFile(request)
-                    } catch (_: FileAlreadyExistsException) {
-                        // The first launch has not consumed the previous request yet.
-                    } catch (error: IOException) {
-                        DesktopTrackLog.log("Could not request window activation: ${error.message}")
-                    }
                     return null
                 }
                 // The watch quota is shared with other programs on Linux. A failed
@@ -71,11 +71,13 @@ internal class DesktopSingleInstance private constructor(
                         try {
                             // Also consume requests made between taking the lock and registering.
                             while (!Thread.currentThread().isInterrupted) {
-                                if (Files.deleteIfExists(request)) onReopen()
+                                if (answering() && Files.deleteIfExists(request)) onReopen()
                                 if (events == null) {
                                     Thread.sleep(1_000)
                                 } else {
-                                    val key = events.take()
+                                    // macOS compares listings every few seconds, and so misses a request
+                                    // replaced in between: look again without waiting to be told.
+                                    val key = events.poll(1, TimeUnit.SECONDS) ?: continue
                                     key.pollEvents()
                                     if (!key.reset()) break
                                 }
@@ -97,6 +99,34 @@ internal class DesktopSingleInstance private constructor(
                 channel.close()
                 throw error
             }
+        }
+
+        private fun FileChannel.lockIfFree(): FileLock? = try {
+            tryLock()
+        } catch (_: OverlappingFileLockException) {
+            null
+        }
+
+        /** Asks the running player for its window; true once that player has exited without answering. */
+        private fun takeOver(channel: FileChannel, request: Path): Boolean {
+            try {
+                Files.createFile(request)
+            } catch (_: FileAlreadyExistsException) {
+                // The first launch has not consumed the previous request yet.
+            } catch (error: IOException) {
+                DesktopTrackLog.log("Could not request window activation: ${error.message}")
+                return false
+            }
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(HANDOVER_SECONDS)
+            while (System.nanoTime() < deadline) {
+                Thread.sleep(50)
+                if (Files.notExists(request)) return false
+                if (channel.lockIfFree() != null) {
+                    Files.deleteIfExists(request)
+                    return true
+                }
+            }
+            return false
         }
     }
 

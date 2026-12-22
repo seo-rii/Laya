@@ -33,7 +33,10 @@ import org.jetbrains.compose.resources.painterResource
 
 fun main() {
     val owner = try {
-        DesktopSingleInstance.acquire(desktopConfigDirectory().resolve("instance")) {
+        DesktopSingleInstance.acquire(
+            desktopConfigDirectory().resolve("instance"),
+            answering = { !DesktopWindowVisibility.quitting },
+        ) {
             java.awt.EventQueue.invokeLater { DesktopWindowVisibility.show() }
         } ?: return
     } catch (error: java.io.IOException) {

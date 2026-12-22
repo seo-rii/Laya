@@ -1,5 +1,6 @@
 package com.music.laya.desktop
 
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -32,6 +33,23 @@ internal object DesktopScale {
     }
 }
 
+internal class DesktopZoomKeys(private val mac: Boolean) {
+    private var pressed = false
+
+    /** Linux sends the character a shortcut types as an event of its own, and a text field would take it. */
+    fun handle(event: KeyEvent, current: Int, zoom: (Int) -> Unit): Boolean {
+        if (event.awtEventOrNull?.id == java.awt.event.KeyEvent.KEY_TYPED) return pressed
+        pressed = false
+        if (event.isAltPressed || (if (mac) !event.isMetaPressed else !event.isCtrlPressed)) return false
+        val next = DesktopScale.shortcut(event.key, current) ?: return false
+        if (event.type == KeyEventType.KeyDown) {
+            pressed = true
+            zoom(next)
+        }
+        return true
+    }
+}
+
 internal enum class DesktopRenderer(val label: String) {
     AUTO("Auto"), DIRECT3D("Direct3D"), METAL("Metal"), OPENGL("OpenGL"), SOFTWARE("Software");
 
@@ -44,7 +62,9 @@ internal enum class DesktopRenderer(val label: String) {
             add(SOFTWARE)
         }
 
-        fun describe(api: String): String = entries.firstOrNull { it.name == api }?.label ?: api
+        fun describe(api: String): String =
+            // Skiko tells its software renderers apart: SOFTWARE_FAST, SOFTWARE_COMPAT.
+            entries.firstOrNull { api == it.name || api.startsWith("${it.name}_") }?.label ?: api
     }
 }
 
@@ -63,12 +83,9 @@ internal object DesktopDisplaySettings {
         _scale.value = percent
     }
 
-    fun handleShortcut(event: KeyEvent): Boolean {
-        if (event.isAltPressed || (if (DesktopPlatform.isMac) !event.isMetaPressed else !event.isCtrlPressed)) return false
-        val next = DesktopScale.shortcut(event.key, _scale.value) ?: return false
-        if (event.type == KeyEventType.KeyDown) setScale(next.toFloat())
-        return true
-    }
+    private val zoomKeys = DesktopZoomKeys(DesktopPlatform.isMac)
+
+    fun handleShortcut(event: KeyEvent): Boolean = zoomKeys.handle(event, _scale.value) { setScale(it.toFloat()) }
 
     val renderers = DesktopRenderer.choices(
         DesktopPlatform.isWindows,

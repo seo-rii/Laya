@@ -1597,8 +1597,12 @@ fun NowPlayingScreen(
     val playerActions: @Composable () -> Unit = {
         // One route subscription for the glyph and the caption below it.
         val activeOutput = rememberAudioOutputs().firstOrNull { it.isActive }
+        // A cast device or a watch plays the track itself, while this device's own route stays where it was.
+        val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
+        val watch by PlayerPlatform.host.watchOutput.collectAsStateWithLifecycle()
         PlayerActionRow(
-            outputKind = activeOutput?.kind ?: AudioOutputKind.PHONE,
+            outputKind = if (cast.connectedName != null || watch.active) AudioOutputKind.OTHER
+                else activeOutput?.kind ?: AudioOutputKind.PHONE,
             lyricsOpen = lyricsOpen,
             queueOpen = queueOpen,
             shuffleEnabled = shuffleEnabled,

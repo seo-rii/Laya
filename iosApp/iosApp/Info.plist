@@ -98,6 +98,13 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- Several scenes are for CarPlay, which is the iPhone's alone. On an iPad they would open a second
+	     window on the one shared player. -->
+	<key>UIApplicationSceneManifest~ipad</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>

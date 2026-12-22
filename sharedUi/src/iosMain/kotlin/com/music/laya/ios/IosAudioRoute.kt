@@ -78,12 +78,11 @@ private fun currentOutputs(): List<AudioOutputDevice> {
     val r = IosRoute.info() ?: return emptyList()
     // The session's own constants: the raw values aren't the names (A2DP is "BluetoothA2DPOutput").
     val kind = when (r.portType) {
-        AVAudioSessionPortBluetoothA2DP, AVAudioSessionPortBluetoothHFP, AVAudioSessionPortBluetoothLE,
-        AVAudioSessionPortAirPlay -> AudioOutputKind.BLUETOOTH
+        AVAudioSessionPortBluetoothA2DP, AVAudioSessionPortBluetoothHFP, AVAudioSessionPortBluetoothLE -> AudioOutputKind.BLUETOOTH
         AVAudioSessionPortHeadphones -> AudioOutputKind.WIRED
         AVAudioSessionPortUSBAudio -> AudioOutputKind.USB
         AVAudioSessionPortHDMI -> AudioOutputKind.HDMI
-        AVAudioSessionPortCarAudio -> AudioOutputKind.OTHER
+        AVAudioSessionPortAirPlay, AVAudioSessionPortCarAudio -> AudioOutputKind.OTHER
         else -> AudioOutputKind.PHONE
     }
     // The built-in speaker is named "Speaker"; blank lets the drawer say "This phone".

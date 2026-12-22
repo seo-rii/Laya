@@ -65,11 +65,14 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -212,13 +215,17 @@ internal fun DesktopMiniPlayerWindow() {
     }
 }
 
+/** Rounded where the window is transparent. Windows' is opaque, and corners cut from it would show white. */
+private fun miniWindowShape(radius: Dp): Shape =
+    if (DesktopPlatform.isWindows) RectangleShape else RoundedCornerShape(radius)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WindowScope.TallMiniPlayer(playback: DesktopPlaybackState) {
     val song = playback.song
     val videoId by DesktopMiniWindow.videoId.collectAsState()
     val cover = rememberMiniCover(song, ART_PX)
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color.Black)) {
+    Box(Modifier.fillMaxSize().clip(miniWindowShape(18.dp)).background(Color.Black)) {
         WindowDraggableArea(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 cover(song?.thumbnailUrl.artworkAt(ART_PX), Modifier.fillMaxSize())
@@ -299,7 +306,7 @@ private fun WindowScope.TallMiniPlayer(playback: DesktopPlaybackState) {
 private fun WindowScope.CompactMiniPlayer(playback: DesktopPlaybackState) {
     val song = playback.song
     val cover = rememberMiniCover(song, ROW_ART_PX)
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A2A2D))) {
+    Box(Modifier.fillMaxSize().clip(miniWindowShape(16.dp)).background(Color(0xFF2A2A2D))) {
         // Glass from the cover itself, since the window has no system material of its own.
         cover(song?.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.fillMaxSize().blur(40.dp))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)))

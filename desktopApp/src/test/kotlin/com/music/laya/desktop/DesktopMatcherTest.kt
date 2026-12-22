@@ -113,6 +113,18 @@ class DesktopMatcherTest {
     }
 
     @Test
+    fun aCreditInAnotherScriptIsDecidedByTheRuntime() {
+        val target = Song("v", "Lemon", "米津玄師", null, durationText = "4:17")
+        val copy = Song("copy", "Lemon", "Kenshi Yonezu", null, durationText = "4:16")
+        assertEquals(copy, DesktopTrackMatcher.best(listOf(copy), target))
+        assertNull(DesktopTrackMatcher.best(listOf(copy.copy(durationText = "4:21")), target))
+        assertNull(DesktopTrackMatcher.best(listOf(copy.copy(durationText = null)), target))
+        // A copy whose credit does agree is still the better one.
+        val credited = copy.copy(videoId = "credited", artist = "米津玄師", durationText = "4:25")
+        assertEquals(credited, DesktopTrackMatcher.best(listOf(copy, credited), target))
+    }
+
+    @Test
     fun normalizationKeepsTheDesktopFallbackStrict() {
         val target = Song("v", "밤", "Ｖ", null, durationText = "3:00")
         val copy = Song("copy", "밤", "V", null, durationText = "3:00")

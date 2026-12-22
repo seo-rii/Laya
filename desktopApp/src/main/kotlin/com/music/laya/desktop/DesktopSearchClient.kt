@@ -87,11 +87,12 @@ object DesktopSearchClient {
     suspend fun library(): Result<LibraryPage> = YtMusicRepository.library()
 
     /** Follows Liked Music's pages past the first, handing each page's songs over as it lands. */
-    suspend fun syncLikedSongs(firstToken: String, onSongs: suspend (List<Song>) -> Unit) {
+    suspend fun syncLikedSongs(firstToken: String, current: () -> Boolean, onSongs: (List<Song>) -> Unit) {
         val seen = HashSet<String>()
         var next: String? = firstToken
-        while (next != null && seen.add(next)) {
+        while (current() && !next.isNullOrBlank() && seen.add(next)) {
             val page = YtMusicRepository.moreSongs(next).getOrNull() ?: return
+            if (!current()) return
             onSongs(page.songs)
             next = page.continuation
         }

@@ -7,22 +7,30 @@ import com.music.laya.data.sources.TrackMatcher
 
 private const val INITIALS = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
 
+/** Pairs a Korean keyboard joins as they are typed, so that ㅂㅅ arrives as ㅄ. */
+private val JOINED_INITIALS = mapOf(
+    'ㄳ' to "ㄱㅅ", 'ㄵ' to "ㄴㅈ", 'ㄶ' to "ㄴㅎ", 'ㄺ' to "ㄹㄱ", 'ㄻ' to "ㄹㅁ", 'ㄼ' to "ㄹㅂ",
+    'ㄽ' to "ㄹㅅ", 'ㄾ' to "ㄹㅌ", 'ㄿ' to "ㄹㅍ", 'ㅀ' to "ㄹㅎ", 'ㅄ' to "ㅂㅅ",
+)
+
 private fun Char.initial(): Char = when (this) {
+    // What normalizing leaves of a consonant written on its own, as in "ㅋㅋㅋ".
+    in '\u1100'..'\u1112' -> INITIALS[code - 0x1100]
     in '가'..'힣' -> INITIALS[(code - '가'.code) / 588]
     in 'a'..'z', in 'A'..'Z' -> uppercaseChar()
     else -> this
 }
 
 fun libraryIndex(title: String): Char {
-    val first = foldLatinAccents(normalizeMusicText(title)).firstOrNull { it.isLetterOrDigit() }?.initial()
+    val first = foldAccents(normalizeMusicText(title)).firstOrNull { it.isLetterOrDigit() }?.initial()
     return first?.takeIf { it in INITIALS || it in 'A'..'Z' } ?: '#'
 }
 
 fun libraryMatches(name: String, query: String): Boolean {
     if (query.isBlank()) return true
-    val key = foldLatinAccents(normalizeMusicText(name))
-    if (key.contains(foldLatinAccents(normalizeMusicText(query.trim())))) return true
-    val initials = query.filterNot(Char::isWhitespace)
+    val key = foldAccents(normalizeMusicText(name))
+    if (key.contains(foldAccents(normalizeMusicText(query.trim())))) return true
+    val initials = query.filterNot(Char::isWhitespace).map { JOINED_INITIALS[it] ?: it.toString() }.joinToString("")
     return initials.all { it in INITIALS } && key.filterNot(Char::isWhitespace)
         .map { it.initial() }.joinToString("").contains(initials)
 }

@@ -41,12 +41,16 @@ internal object DesktopTrackMatcher {
 
     private fun score(candidate: Song, target: Song): Int? {
         if (!TrackMatcher.sameTitleAndVersion(target, candidate)) return null
-        // A conflicting credit always vetoes desktop fallback, even at an identical duration.
+        // A conflicting credit always vetoes desktop fallback, even at an identical duration. One in another
+        // script only fails to agree, so there the runtimes decide.
         val artistScore = when (TrackMatcher.artistMatch(target.artist.knownArtist(), candidate.artist.knownArtist())) {
             ArtistMatch.UNKNOWN -> 0
             ArtistMatch.EXACT -> 30
             ArtistMatch.SHARED -> 20
-            ArtistMatch.DIFFERENT -> return null
+            ArtistMatch.DIFFERENT ->
+                if (TrackMatcher.creditsInDifferentScripts(target.artist, candidate.artist) &&
+                    withinSeconds(candidate, target, OTHER_SCRIPT_TOLERANCE_SEC)
+                ) -30 else return null
         }
 
         val wantedDuration = target.durationMillis().takeIf { it > 0L }
@@ -68,4 +72,5 @@ internal object DesktopTrackMatcher {
     }
 
     private const val DURATION_TOLERANCE_MS = 30_000L
+    private const val OTHER_SCRIPT_TOLERANCE_SEC = 2
 }

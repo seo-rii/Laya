@@ -1238,13 +1238,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun createPlaylist(title: String, privacy: PlaylistPrivacy, song: Song? = null) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
+        // Without an account a file off this device can still go in a playlist kept here.
+        if (song?.isDeviceFile == true && !authStore.isSignedIn) return createDevicePlaylist(name, listOf(song))
         if (!requireSignIn()) return
         val owner = listenerKey()
         viewModelScope.launch {
             val matched = song?.let { accountSongOrNull(it) }
             if (owner != listenerKey()) return@launch
+            // YouTube Music doesn't have the track, so the playlist made for it is kept here instead.
             if (song != null && matched == null) {
-                Toast.makeText(getApplication<Application>(), text(R.string.no_results), Toast.LENGTH_SHORT).show()
+                createDevicePlaylist(name, listOf(song))
+                Toast.makeText(
+                    getApplication<Application>(),
+                    getApplication<Application>().getString(R.string.spotify_import_local_fallback, name),
+                    Toast.LENGTH_LONG,
+                ).show()
                 return@launch
             }
             YtMusicRepository.createPlaylist(
@@ -1346,14 +1354,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val owner = listenerKey()
         viewModelScope.launch {
             if (authStore.isSignedIn) {
-                val accountIds = if (songs.isEmpty()) videoIds else songs.map { song ->
+                val matched = songs.mapNotNull { song ->
                     if (owner != listenerKey()) return@launch
-                    accountSongOrNull(song)?.videoId ?: run {
-                        Toast.makeText(getApplication<Application>(), text(R.string.no_results), Toast.LENGTH_SHORT).show()
-                        return@launch
-                    }
-                }.distinct()
+                    accountSongOrNull(song)?.videoId
+                }
+                val accountIds = if (songs.isEmpty()) videoIds else matched.distinct()
                 if (owner != listenerKey()) return@launch
+                // Nothing in it is on YouTube Music: keep it here. Otherwise it is made without the tracks
+                // that aren't, saying how many.
+                if (songs.isNotEmpty() && matched.isEmpty()) {
+                    val local = com.music.laya.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
+                    done(local.browseId, local.title, true)
+                    return@launch
+                }
+                val unmatched = songs.size - matched.size
+                if (unmatched > 0) {
+                    Toast.makeText(
+                        getApplication<Application>(),
+                        getApplication<Application>().getString(R.string.spotify_import_unmatched, unmatched),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
                 val initialBatch = accountIds.take(50)
                 YtMusicRepository.createPlaylist(
                     title = name,
@@ -2198,7 +2219,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val first = next.data
-        _library.value = UiState.Success(first.copy(likedContinuation = null))
+        LikeState.seedLiked(first.likedSongs.mapTo(HashSet()) { it.videoId })
+        val overrides = LikeState.overrides.value
+        _library.value = UiState.Success(first.copy(
+            likedSongs = first.likedSongs.filter { overrides[it.videoId] == LikeStatus.LIKE },
+            likedContinuation = null,
+        ))
         val token = first.likedContinuation ?: return
         likedSyncJob = viewModelScope.launch {
             // Keep the first page responsive. Check the listener again after every network call

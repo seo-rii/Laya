@@ -20,6 +20,7 @@ import com.music.laya.data.AppUpdateChecker
 import com.music.laya.data.LocalMediaRepository
 import com.music.laya.data.LikeState
 import com.music.laya.data.YtMusicRepository
+import com.music.laya.data.accountTrack
 import com.music.laya.data.model.SPOTIFY_PENDING_PREFIX
 import com.music.laya.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.laya.data.spotify.SpotifyImporter
@@ -965,7 +966,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var songMenuJob: Job? = null
 
-    /** In-flight liked-library continuation sync — see [syncLikedMusic]. */
+    /** In-flight liked-library continuation sync — see [fetchLibrary]. */
     private var likedSyncJob: Job? = null
 
     /**
@@ -1092,12 +1093,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         onResult: (added: Int, alreadyThere: Int, failed: Int, unmatched: Int) -> Unit = { _, _, _, _ -> },
     ) {
         if (playlists.isEmpty() || !canWrite(playlists)) return
+        val owner = listenerKey()
         viewModelScope.launch {
+            val matched = if (playlists.any { !it.isOnDevice && !it.isSpotify }) accountSongOrNull(song) else null
             val outcomes = playlists.map {
+                if (owner != listenerKey()) return@launch
                 when {
                     it.isOnDevice -> addOnDevice(it, listOf(song))
                     it.isSpotify -> addSpotify(it, listOf(song))
-                    else -> addOne(it, song)
+                    matched == null -> AddOutcome.FAILED
+                    else -> addOne(it, matched)
                 }
             }
             onResult(
@@ -1140,13 +1145,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         onResult: (added: Int, alreadyThere: Int, failed: Int, unmatched: Int) -> Unit = { _, _, _, _ -> },
     ) {
         if (playlists.isEmpty() || songs.isEmpty() || !canWrite(playlists)) return
+        val owner = listenerKey()
         viewModelScope.launch {
             var added = 0
             var alreadyThere = 0
             var failed = 0
             var unmatched = 0
             val unique = songs.distinctBy { it.videoId }
+            val matched = if (playlists.any { !it.isOnDevice && !it.isSpotify }) {
+                unique.mapNotNull {
+                    if (owner != listenerKey()) return@launch
+                    accountSongOrNull(it)
+                }
+            } else emptyList()
             playlists.forEach { playlist ->
+                if (owner != listenerKey()) return@launch
                 if (playlist.isOnDevice) {
                     val n = com.music.laya.data.spotify.LocalPlaylistStore.addSongs(playlist.playlistId, unique)
                     if (n == null) failed += unique.size else { added += n; alreadyThere += unique.size - n }
@@ -1162,9 +1175,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ?.songs as? UiState.Success)?.data
                 val known = (openSongs ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull())
                     ?.mapTo(HashSet()) { it.videoId }.orEmpty()
-                val missing = unique.filterNot { it.videoId in known }
-                alreadyThere += unique.size - missing.size
+                failed += unique.size - matched.size
+                val missing = matched.distinctBy { it.videoId }.filterNot { it.videoId in known }
+                alreadyThere += matched.size - missing.size
                 missing.chunked(50).forEach { chunk ->
+                    if (owner != listenerKey()) return@launch
                     YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
                         onSuccess = { returned ->
                             libraryStale = true
@@ -1179,13 +1194,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private suspend fun accountSongOrNull(song: Song): Song? = try {
+        accountTrack(song)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
     private enum class AddOutcome { ADDED, ALREADY_THERE, FAILED, UNMATCHED }
 
     private suspend fun addOne(playlist: UserPlaylist, song: Song): AddOutcome {
+        val owner = listenerKey()
         val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
             ?.songs as? UiState.Success)?.data
         val known = openSongs
             ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+        if (owner != listenerKey()) return AddOutcome.FAILED
         if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
         return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
             onSuccess = { added ->
@@ -1207,16 +1232,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun createPlaylist(title: String, privacy: PlaylistPrivacy, song: Song? = null) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
-        // YouTube can't hold a file off this device, so the playlist made for one is kept here.
-        if (song?.isDeviceFile == true) return createDevicePlaylist(name, listOf(song))
+        // Without an account a file off this device can still go in a playlist kept here.
+        if (song?.isDeviceFile == true && !authStore.isSignedIn) return createDevicePlaylist(name, listOf(song))
         if (!requireSignIn()) return
+        val owner = listenerKey()
         viewModelScope.launch {
+            val matched = song?.let { accountSongOrNull(it) }
+            if (owner != listenerKey()) return@launch
+            // YouTube Music doesn't have the track, so the playlist made for it is kept here instead.
+            if (song != null && matched == null) {
+                createDevicePlaylist(name, listOf(song))
+                Toast.makeText(
+                    getApplication<Application>(),
+                    getApplication<Application>().getString(R.string.spotify_import_local_fallback, name),
+                    Toast.LENGTH_LONG,
+                ).show()
+                return@launch
+            }
             YtMusicRepository.createPlaylist(
                 title = name,
                 privacy = privacy,
-                videoIds = listOfNotNull(song?.videoId),
+                videoIds = listOfNotNull(matched?.videoId),
             ).fold(
                 onSuccess = { playlistId ->
+                    if (owner != listenerKey()) return@launch
                     // Nothing to look up for a playlist this account has just
                     // made: it is the owner by construction, so its card is
                     // editable the moment it appears rather than one request
@@ -1254,7 +1293,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // Lands on what was just made, as every platform does.
                     openDetail(created.browseId, created.title, created.subtitle, created.thumbnailUrl, BrowseType.PLAYLIST)
                 },
-                onFailure = {},
+                onFailure = {
+                    Toast.makeText(getApplication<Application>(), text(R.string.failed) + " · " + text(R.string.try_again), Toast.LENGTH_SHORT).show()
+                },
             )
         }
     }
@@ -1304,26 +1345,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
         // With no caller of its own to say where to go, lands on what was just made, as every platform does.
         val done = onResult ?: { browseId, made, _ -> if (browseId != null) openDetail(browseId, made, type = BrowseType.PLAYLIST) }
+        val owner = listenerKey()
         viewModelScope.launch {
-            if (authStore.isSignedIn && songs.none { it.isDeviceFile }) {
-                val initialBatch = videoIds.take(50)
+            if (authStore.isSignedIn) {
+                val matched = songs.mapNotNull { song ->
+                    if (owner != listenerKey()) return@launch
+                    accountSongOrNull(song)?.videoId
+                }
+                val accountIds = if (songs.isEmpty()) videoIds else matched.distinct()
+                if (owner != listenerKey()) return@launch
+                // Nothing in it is on YouTube Music: keep it here. Otherwise it is made without the tracks
+                // that aren't, saying how many.
+                if (songs.isNotEmpty() && matched.isEmpty()) {
+                    val local = com.music.laya.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
+                    done(local.browseId, local.title, true)
+                    return@launch
+                }
+                val unmatched = songs.size - matched.size
+                if (unmatched > 0) {
+                    Toast.makeText(
+                        getApplication<Application>(),
+                        getApplication<Application>().getString(R.string.spotify_import_unmatched, unmatched),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                val initialBatch = accountIds.take(50)
                 YtMusicRepository.createPlaylist(
                     title = name,
                     privacy = privacy,
                     videoIds = initialBatch,
                 ).fold(
                     onSuccess = { playlistId ->
-                        if (videoIds.size > 50) {
-                            videoIds.drop(50).chunked(50).forEach { chunk ->
-                                YtMusicRepository.addToPlaylist(playlistId, chunk)
+                        if (owner != listenerKey()) return@launch
+                        if (accountIds.size > 50) {
+                            accountIds.drop(50).chunked(50).forEach { chunk ->
+                                if (owner != listenerKey()) return@launch
+                                YtMusicRepository.addToPlaylist(playlistId, chunk).onFailure {
+                                    Toast.makeText(getApplication<Application>(), text(R.string.failed), Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
+                        if (owner != listenerKey()) return@launch
                         setPlaylistOwned("VL$playlistId", true)
                         libraryStale = true
                         val created = UserPlaylist(
                             playlistId = playlistId,
                             title = name,
-                            subtitle = "${videoIds.size} songs",
+                            subtitle = "${accountIds.size} songs",
                             thumbnailUrl = null,
                         )
                         _playlists.value = listOf(created) +
@@ -1342,6 +1410,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         done(created.browseId, created.title, false)
                     },
                     onFailure = {
+                        if (owner != listenerKey()) return@launch
                         val local = com.music.laya.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
                         done(local.browseId, local.title, true)
                     },
@@ -1384,7 +1453,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 },
-                onFailure = {},
+                onFailure = {
+                    Toast.makeText(getApplication<Application>(), text(R.string.failed) + " · " + text(R.string.try_again), Toast.LENGTH_SHORT).show()
+                },
             )
         }
     }
@@ -1629,9 +1700,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (browseId in _playlistOwned.value || browseId in ownershipInFlight) return
         if (_playlists.value.none { it.browseId == browseId }) return
         ownershipInFlight += browseId
+        val owner = listenerKey()
         viewModelScope.launch {
             YtMusicRepository.playlistOwned(browseId).onSuccess { owned ->
-                if (owned != null) setPlaylistOwned(browseId, owned)
+                if (owned != null && owner == listenerKey()) setPlaylistOwned(browseId, owned)
             }
             // Released either way. A failed lookup that stayed marked would
             // never be retried, leaving Rename off the user's own playlist for
@@ -2123,37 +2195,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun fetchLibrary(identity: String?) {
         val next = YtMusicRepository.library().fold(
             onSuccess = { page ->
-                // Liked Music is published with just its first page on the tab;
-                // the rest of the collection is synced into LikeState here, in
-                // this ViewModel's scope, so it is cancelled with the screen and
-                // a liked track past the first page still reads as liked.
-                page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
                 if (page.isEmpty) UiState.Error(text(R.string.library_empty))
-                else UiState.Success(page.copy(likedContinuation = null))
+                else UiState.Success(page)
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
-        if (identity == listenerKey()) _library.value = next
-    }
-
-    /**
-     * Follows Liked Music's continuation chain to exhaustion, seeding each
-     * page's ids into [LikeState] so every liked track reads as liked.
-     *
-     * Scoped to [viewModelScope] — a re-fetch of the library cancels and
-     * replaces it, and it dies with the screen. It only ever seeds ids, never
-     * retaining the full songs for pages already behind the tab.
-     *
-     * [identity] is the listener this token belongs to, checked before every
-     * page: [LikeState] is a single shared map, not scoped per account, so a
-     * sync still in flight when the listener switches must stop rather than
-     * go on seeding the old account's likes into the new one's session.
-     */
-    private fun syncLikedMusic(identity: String?, token: String) {
+        if (identity != listenerKey()) return
         likedSyncJob?.cancel()
+        if (next !is UiState.Success) {
+            _library.value = next
+            return
+        }
+        val first = next.data
+        LikeState.seedLiked(first.likedSongs.mapTo(HashSet()) { it.videoId })
+        val overrides = LikeState.overrides.value
+        _library.value = UiState.Success(first.copy(
+            likedSongs = first.likedSongs.filter { overrides[it.videoId] == LikeStatus.LIKE },
+            likedContinuation = null,
+        ))
+        val token = first.likedContinuation ?: return
         likedSyncJob = viewModelScope.launch {
-            YtMusicRepository.syncLikedMusic(token) { next ->
-                if (identity != listenerKey()) null else YtMusicRepository.moreSongs(next).getOrNull()
+            // Keep the first page responsive. Check the listener again after every network call
+            // before updating either the rows or the shared rating map.
+            YtMusicRepository.syncLikedMusic(token) { nextToken ->
+                if (identity != listenerKey()) return@syncLikedMusic null
+                val page = YtMusicRepository.moreSongs(nextToken).getOrNull() ?: return@syncLikedMusic null
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (identity != listenerKey()) return@syncLikedMusic null
+                val current = (_library.value as? UiState.Success)?.data ?: return@syncLikedMusic null
+                val overrides = LikeState.overrides.value
+                val merged = (current.likedSongs + page.songs).distinctBy { it.videoId }
+                    .filter { (overrides[it.videoId] ?: LikeStatus.LIKE) == LikeStatus.LIKE }
+                val liked = merged.mapTo(HashSet()) { it.videoId }
+                _library.value = UiState.Success(current.copy(
+                    likedSongs = merged,
+                    librarySongs = current.librarySongs.filterNot { it.videoId in liked },
+                ))
+                page
             }
         }
     }

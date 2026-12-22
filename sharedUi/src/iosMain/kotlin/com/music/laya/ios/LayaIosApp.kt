@@ -472,10 +472,20 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
     var libraryRefreshing by remember { mutableStateOf(false) }
     var homeRefreshing by remember { mutableStateOf(false) }
     suspend fun loadLibrary() {
-        library = YtMusicRepository.library().fold(
+        val owner = IosAuth.sessionVersion.value
+        val result = YtMusicRepository.library()
+        if (owner != IosAuth.sessionVersion.value) return
+        library = result.fold(
             onSuccess = { page ->
+                LikeState.seedLiked(page.likedSongs.mapTo(HashSet()) { it.videoId })
                 page.likedContinuation?.let { token ->
-                    scope.launch { YtMusicRepository.syncLikedMusic(token) { YtMusicRepository.moreSongs(it).getOrNull() } }
+                    scope.launch {
+                        YtMusicRepository.syncLikedMusic(token) { next ->
+                            if (owner != IosAuth.sessionVersion.value) return@syncLikedMusic null
+                            val rows = YtMusicRepository.moreSongs(next).getOrNull()
+                            rows.takeIf { owner == IosAuth.sessionVersion.value }
+                        }
+                    }
                 }
                 if (page.isEmpty) UiState.Error(getString(Res.string.library_empty)) else UiState.Success(page.copy(likedContinuation = null))
             },

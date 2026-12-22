@@ -1,5 +1,6 @@
 package com.music.laya.desktop
 
+import com.music.laya.data.libraryMatches
 import androidx.compose.ui.graphics.ImageBitmap
 import com.music.laya.ui.crop.CoverCropDialog
 import androidx.compose.foundation.Image
@@ -140,28 +141,27 @@ internal fun DesktopPlaylistDialog(
         error?.let { DialogError(it) }
         DialogAction(LayaIcons.Plus, "New playlist", enabled = !busy) { creating = true }
 
-        if (signedIn && !canUseAccount) {
-            Text(
-                if (songs.size > 1) {
-                    DesktopStrings["d_some_tracks_not_from_youtube_music", "Some of these tracks are not from YouTube Music, so they can only go in a playlist kept here."]
-                } else {
-                    DesktopStrings["d_this_track_is_not_from_youtube_music_so_it_can_only_go_i", "This track is not from YouTube Music, so it can only go in a playlist kept here."]
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = DesktopSecondary,
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
-            )
+        var query by remember { mutableStateOf("") }
+        DesktopSearchField(
+            query, { query = it }, {},
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+            placeholder = DesktopStrings["search"],
+        )
+        val account = remember(accountPlaylists, query, signedIn) {
+            if (signedIn) accountPlaylists.filter { libraryMatches(it.title, query) } else emptyList()
         }
-        val account = if (canUseAccount) accountPlaylists else emptyList()
+        val device = remember(localPlaylists, query) { localPlaylists.filter { libraryMatches(it.title, query) } }
+        val spotify = remember(spotifyPlaylists, query) { spotifyPlaylists.filter { libraryMatches(it.name, query) } }
         when {
-            busy && account.isEmpty() && localPlaylists.isEmpty() && spotifyPlaylists.isEmpty() -> Box(
+            busy && account.isEmpty() && device.isEmpty() && spotify.isEmpty() -> Box(
                 Modifier.fillMaxWidth().height(96.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = DesktopAccent, modifier = Modifier.size(22.dp))
             }
-            account.isEmpty() && localPlaylists.isEmpty() && spotifyPlaylists.isEmpty() -> Text(
+            account.isEmpty() && device.isEmpty() && spotify.isEmpty() -> Text(
                 when {
+                    query.isNotBlank() -> DesktopStrings["no_results"]
                     !signedIn -> "No playlists on this computer yet. Sign in to see the ones on your account."
                     // Signed in, but this track cannot go on the account — so offering to sign in
                     // would be answering a question nobody asked.
@@ -186,10 +186,10 @@ internal fun DesktopPlaylistDialog(
                         ) { onPickAccount(playlist) }
                     }
                 }
-                if (spotifyPlaylists.isNotEmpty()) {
+                if (spotify.isNotEmpty()) {
                     item(key = "heading:spotify") { DialogSectionHeading(DesktopStrings["spotify", "Spotify"]) }
-                    items(spotifyPlaylists.size, key = { "spotify:" + spotifyPlaylists[it].id }) { index ->
-                        val playlist = spotifyPlaylists[index]
+                    items(spotify.size, key = { "spotify:" + spotify[it].id }) { index ->
+                        val playlist = spotify[index]
                         DialogAction(
                             LayaIcons.Queue,
                             playlist.name,
@@ -199,10 +199,10 @@ internal fun DesktopPlaylistDialog(
                         ) { onPickSpotify(playlist) }
                     }
                 }
-                if (localPlaylists.isNotEmpty()) {
+                if (device.isNotEmpty()) {
                     item(key = "heading:local") { DialogSectionHeading("On this computer") }
-                    items(localPlaylists.size, key = { localPlaylists[it].id }) { index ->
-                        val playlist = localPlaylists[index]
+                    items(device.size, key = { device[it].id }) { index ->
+                        val playlist = device[index]
                         DialogAction(
                             LayaIcons.Queue,
                             playlist.title,

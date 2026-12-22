@@ -31,6 +31,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -682,9 +684,9 @@ object YtMusicRepository {
                 .filter { it.items.isNotEmpty() }
 
             val likedPage = liked.await()
-            val likedSongs = likedPage?.songs.orEmpty()
+            val likedSongs = likedPage?.songs.orEmpty().distinctBy { it.videoId }
             val likedIds = likedSongs.mapTo(HashSet()) { it.videoId }
-            LikeState.seedLiked(likedIds)
+            // Only the caller knows whether this response still belongs to the active listener.
             LibraryPage(
                 likedSongs = likedSongs,
                 // Thumbs-up'd tracks are also in the library feed; only what
@@ -725,8 +727,10 @@ object YtMusicRepository {
         if (firstToken == null) return
         val seen = HashSet<String>()
         var next: String? = firstToken
-        while (next != null && seen.add(next)) {
+        while (!next.isNullOrBlank() && seen.add(next)) {
+            currentCoroutineContext().ensureActive()
             val page = loadNext(next) ?: return
+            currentCoroutineContext().ensureActive()
             LikeState.seedLiked(page.songs.mapTo(HashSet()) { it.videoId })
             next = page.continuation
         }
@@ -974,6 +978,7 @@ object YtMusicRepository {
             val albumRows = InnertubeParser.collectSongsDeep(response).size
             albumPlaylistOf(response, albumRows)?.let { response = it }
         }
+        val seen = HashSet<String>()
         var page = 1
         while (true) {
             // Same shelf-scoping as pageOf: a playlist (Liked Music and the
@@ -983,6 +988,7 @@ object YtMusicRepository {
             (shelf?.songs ?: InnertubeParser.collectSongsDeep(response)).forEach { out[it.videoId] = it }
             val token = shelf?.continuation ?: InnertubeParser.continuationToken(response)
             if (token == null || page++ >= MAX_PAGES) break
+            if (token.isBlank() || !seen.add(token)) break
             response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
         }
         return out.values.toList()
@@ -1000,6 +1006,7 @@ object YtMusicRepository {
     private suspend fun itemsPaged(browseId: String, params: String? = null): List<ShelfItem> {
         val out = LinkedHashMap<String, ShelfItem>()
         var response = Innertube.browse(browseId, params)
+        val seen = HashSet<String>()
         var page = 1
         while (true) {
             val parsed = InnertubeParser.parseLibraryItemPage(response)
@@ -1008,7 +1015,7 @@ object YtMusicRepository {
                 out.getOrPut(key) { item }
             }
             val token = parsed.continuation ?: break
-            if (page++ >= MAX_PAGES) break
+            if (token.isBlank() || !seen.add(token) || page++ >= MAX_PAGES) break
             response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
         }
         return out.values.toList()
@@ -1157,14 +1164,16 @@ object YtMusicRepository {
     suspend fun playlistEntries(browseId: String): Result<List<Song>> = call("entries:$browseId") {
         val out = LinkedHashMap<String, Song>()
         var response = Innertube.browse(browseId)
+        val seen = HashSet<String>()
         var page = 1
         while (true) {
-            val shelf = InnertubeParser.parsePlaylistShelf(response) ?: break
+            val shelf = InnertubeParser.parsePlaylistShelf(response) ?: error("Missing playlist page")
             shelf.songs.forEach { song ->
                 val setVideoId = song.setVideoId ?: error("playlist entry without an id")
                 out.getOrPut(setVideoId) { song }
             }
             val token = shelf.continuation ?: break
+            check(token.isNotBlank() && seen.add(token)) { "Playlist returned a repeated page" }
             // Same cap as [songsPaged] — a playlist past it can't be listed
             // whole, and a partial list can't be reordered safely.
             if (page++ >= MAX_PAGES) error("playlist too long to reorder")

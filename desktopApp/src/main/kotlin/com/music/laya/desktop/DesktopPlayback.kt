@@ -23,6 +23,12 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Source-backed IDs may themselves contain colons. The last field is the saved seek. */
+internal fun restoredPositionMs(saved: String, videoId: String): Long {
+    if (saved.substringBeforeLast(':', "") != videoId) return 0L
+    return saved.substringAfterLast(':', "").toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+}
+
 data class DesktopPlaybackState(
     val song: Song? = null,
     val isPlaying: Boolean = false,
@@ -57,7 +63,11 @@ data class DesktopPlaybackState(
     /** How far Automix has got on this track and the next — see the player's line. */
     val smartAnalysis: com.music.laya.data.settings.SmartAnalysis =
         com.music.laya.data.settings.SmartAnalysis(),
-)
+) {
+    // A failed upgrade leaves a working decoder. Only a failed start needs a new play request.
+    val canRetry: Boolean
+        get() = song != null && error != null && streamFormat == null && !isLoading && !isPlaying
+}
 
 internal data class DesktopStream(
     val url: String,

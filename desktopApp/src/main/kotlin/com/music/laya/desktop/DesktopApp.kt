@@ -169,6 +169,7 @@ import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
@@ -621,6 +622,7 @@ fun LayaDesktopApp() {
     var searchSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     // Playable rows for the half-typed query, shown under the text completions.
     var searchTypeahead by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
+    var searchTypeaheadQuery by remember { mutableStateOf("") }
     // False while the query is being set *by* the app.
     var searchTyping by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
@@ -628,7 +630,7 @@ fun LayaDesktopApp() {
     // The Addons tab: every enabled addon's and Tidal/Qobuz catalogue's rows instead of YouTube's.
     var searchAddons by remember { mutableStateOf(false) }
     var addonResults by remember { mutableStateOf<UiState<List<Song>>?>(null) }
-    var addonSearchJob by remember { mutableStateOf<Job?>(null) }
+    val searchRequests = remember(scope) { DesktopSearchRequests(scope) }
     val addonSearchHistory by DesktopAddonSearchHistory.recent.collectAsState()
     var homeState by remember { mutableStateOf<UiState<List<HomeShelf>>>(UiState.Loading) }
     // The home feed is paged: `FEmusic_home` answers with a couple of shelves and a token, and
@@ -1590,10 +1592,11 @@ fun LayaDesktopApp() {
 
     fun playPrevious() {
         if (DesktopListenTogether.state.value.controlsLocked) return
-        val positionMs = playbackEngine.state.value.positionMs
+        val playback = playbackEngine.state.value
 
-        // After 10 seconds, Previous restarts the current song.
-        if (positionMs > BACK_RESTARTS_AFTER_MS) {
+        // After 10 seconds, Previous restarts the current song. One still opening at a saved position,
+        // or that failed to, has nothing playing to restart.
+        if (playback.positionMs > BACK_RESTARTS_AFTER_MS && !playback.isLoading && !playback.canRetry) {
             playbackEngine.seekTo(0L)
             partySyncHolder[0]?.onLocalIntent()
             return
@@ -1970,12 +1973,10 @@ fun LayaDesktopApp() {
         if (selectedSong != null) return@LaunchedEffect
         val song = liveQueue.current ?: return@LaunchedEffect
         selectedSong = song
-        val (savedId, savedMs) = persistence.string("queue_position", "").split(':', limit = 2)
-            .let { it.getOrNull(0) to it.getOrNull(1)?.toLongOrNull() }
         playbackEngine.load(
             song,
             playWhenReady = false,
-            startAtMs = if (savedId == song.videoId) savedMs ?: 0L else 0L,
+            startAtMs = restoredPositionMs(persistence.string("queue_position", ""), song.videoId),
         )
     }
     // How far into the track, for the restore above: every few seconds while playing, and on pause.
@@ -2059,7 +2060,6 @@ fun LayaDesktopApp() {
         playbackEngine.setPlaybackSpeed(if (partyState.inParty) 1f else playbackSpeed)
     }
     LaunchedEffect(volume) { playbackEngine.setVolume(volume) }
-    LaunchedEffect(audioQuality) { playbackEngine.setAudioQuality(audioQuality.name) }
     LaunchedEffect(automixPerformance) {
         playbackEngine.setAutomixPerformance(automixPerformance)
     }
@@ -2095,7 +2095,8 @@ fun LayaDesktopApp() {
     // the next song at a different moment and be dragged back by a correcting seek. The transition a
     // party shares is the plain one. The settings themselves are left alone and come back after.
     val inParty = partyState.inParty
-    LaunchedEffect(automix, automixOnSkip, automixPhraseBars, crossfadeSeconds, inParty, audioQuality, selectedSong?.videoId, queue, liveQueue.index, shuffle, repeatMode) {
+    LaunchedEffect(automix, automixOnSkip, automixPhraseBars, crossfadeSeconds, inParty, audioQuality, sourceConfigs, selectedSong?.videoId, queue, liveQueue.index, shuffle, repeatMode) {
+        playbackEngine.setPlaybackSources(audioQuality.name, sourceConfigs)
         playbackEngine.setAutomixEnabled(automix && !inParty)
         playbackEngine.setAutomixPhraseBars(if (automix && !inParty) automixPhraseBars else 0)
         playbackEngine.setCrossfadeSeconds(if (inParty) 0 else crossfadeSeconds)
@@ -2818,15 +2819,17 @@ fun LayaDesktopApp() {
 
     /** Typing, from the page's field or the sidebar's: the typeahead follows, and an empty field goes back to recents. */
     fun editQuery(text: String) {
-        query = text
-        searchTyping = true
-        if (text.isBlank()) {
+        if (text != query) {
+            // The suggestions stay until the new text's arrive: cleared here, they would blink with every key.
+            searchRequests.cancel()
+            searchLoading = false
             searchCommitted = false
             searchRows = emptyList()
             searchError = null
-            addonSearchJob?.cancel()
             addonResults = null
         }
+        query = text
+        searchTyping = true
     }
 
     /** Asks every addon and lossless catalogue at once — see [DesktopSourceRegistry.searchAddons]. */
@@ -2837,8 +2840,9 @@ fun LayaDesktopApp() {
         searchTyping = false
         searchSuggestions = emptyList()
         searchScrollReset++
-        addonSearchJob?.cancel()
+        searchLoading = false
         if (!DesktopSourceRegistry.hasAddonSearch()) {
+            searchRequests.cancel()
             addonResults = UiState.Error(
                 DesktopStrings["search_addons_none", "No addons are enabled. Add one in Settings → Sources."],
             )
@@ -2846,22 +2850,33 @@ fun LayaDesktopApp() {
         }
         DesktopAddonSearchHistory.record(q)
         addonResults = UiState.Loading
-        addonSearchJob = scope.launch {
-            addonResults = runCatching { DesktopSourceRegistry.searchAddons(q) }
-                .fold({ UiState.Success(it) }, { UiState.Error(it.message ?: "Search failed") })
+        searchRequests.submit(q, null, { Result.success(DesktopSourceRegistry.searchAddons(q)) }) { result ->
+            addonResults = result.fold({ UiState.Success(it) }, { UiState.Error(it.message ?: "Search failed") })
+        }
+    }
+
+    // A catalogue edited while a search is outstanding cannot supply rows for the new one.
+    LaunchedEffect(sourceConfigs, audioQuality) {
+        if (searchAddons && !searchTyping && addonResults != null && query.isNotBlank()) {
+            searchRequests.cancel()
+            addonResults = null
+            if (onSearchPage()) searchAddonSources()
         }
     }
 
     fun search() {
         if (searchAddons) return searchAddonSources()
-        if (query.isBlank() || searchLoading) return
+        val q = query.trim()
+        val filter = searchFilter
+        if (q.isEmpty()) return
         // An artist or album opened from the last results is left for the new ones; back returns to it.
         if (!onSearchPage()) selectDestination(DesktopDestination.SEARCH)
         searchTyping = false
         searchSuggestions = emptyList()
         // Submitting is picking the first track the typeahead offered, as on the phone — or, with
         // none, the first the results bring back.
-        val typedHit = searchTypeahead.firstNotNullOfOrNull { row ->
+        // The rows on screen may still be an earlier keystroke's.
+        val typedHit = if (searchTypeaheadQuery.trim() != q) null else searchTypeahead.firstNotNullOfOrNull { row ->
             when (row) {
                 is SearchResult.TopTrack -> row.song
                 is SearchResult.Track -> row.song
@@ -2873,57 +2888,54 @@ fun LayaDesktopApp() {
         searchScrollReset++
         searchLoading = true
         searchError = null
-        scope.launch {
-            try {
-                DesktopMusicSources.search(query, searchFilter).fold(
-                    onSuccess = { rows ->
-                        searchRows = rows
-                        if (typedHit == null) {
-                            rows.firstNotNullOfOrNull { row ->
-                                when (row) {
-                                    is SearchResult.TopTrack -> row.song
-                                    is SearchResult.Track -> row.song
-                                    else -> null
-                                }
-                            }?.let(::recordSongSearch)
-                        }
-                    },
-                    onFailure = { searchError = it.message ?: "Search failed" },
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Throwable) {
-                searchError = failure.message ?: "Search failed"
-            } finally {
-                // OBS and other desktop capture tools can briefly interrupt focus/coroutines.
-                searchLoading = false
-            }
+        searchRequests.submit(q, filter, { DesktopMusicSources.search(q, filter) }) { result ->
+            searchLoading = false
+            result.fold(
+                onSuccess = { rows ->
+                    searchRows = rows
+                    if (typedHit == null) {
+                        rows.firstNotNullOfOrNull { row ->
+                            when (row) {
+                                is SearchResult.TopTrack -> row.song
+                                is SearchResult.Track -> row.song
+                                else -> null
+                            }
+                        }?.let(::recordSongSearch)
+                    }
+                },
+                onFailure = { searchError = it.message ?: "Search failed" },
+            )
         }
     }
 
     /** The typeahead, one request behind the keystrokes rather than one per. */
-    LaunchedEffect(query, searchTyping) {
-        if (!searchTyping || query.isBlank()) {
+    LaunchedEffect(query, searchTyping, searchAddons) {
+        val q = query
+        if (!searchTyping || searchAddons || q.isBlank()) {
             searchSuggestions = emptyList()
             return@LaunchedEffect
         }
         delay(SUGGESTION_DEBOUNCE_MS)
-        DesktopSearchClient.searchSuggestions(query)
-            .onSuccess { if (searchTyping) searchSuggestions = it }
-            .onFailure { searchSuggestions = emptyList() }
+        val suggestions = DesktopSearchClient.searchSuggestions(q)
+        if (isActive && q == query && searchTyping && !searchAddons) {
+            searchSuggestions = suggestions.getOrDefault(emptyList())
+        }
     }
 
     // Its own pass, on its own delay: a search costs far more than a completion, so it waits for a
     // longer pause in the typing rather than riding the same one.
-    LaunchedEffect(query, searchTyping) {
-        if (!searchTyping || query.isBlank()) {
+    LaunchedEffect(query, searchTyping, searchAddons) {
+        val q = query
+        if (!searchTyping || searchAddons || q.isBlank()) {
             searchTypeahead = emptyList()
             return@LaunchedEffect
         }
         delay(TYPEAHEAD_MEDIA_DEBOUNCE_MS)
-        DesktopSearchClient.searchTypeahead(query)
-            .onSuccess { if (searchTyping) searchTypeahead = it.take(TYPEAHEAD_MEDIA_LIMIT) }
-            .onFailure { searchTypeahead = emptyList() }
+        val media = DesktopSearchClient.searchTypeahead(q)
+        if (isActive && q == query && searchTyping && !searchAddons) {
+            searchTypeahead = media.getOrDefault(emptyList()).take(TYPEAHEAD_MEDIA_LIMIT)
+            searchTypeaheadQuery = q
+        }
     }
 
     fun runSearch(term: String) {
@@ -4129,6 +4141,7 @@ fun LayaDesktopApp() {
                         videoId = watching?.takeIf { it == selectedSong?.videoId },
                         isPlaying = playback.isPlaying,
                         isLoading = playback.isLoading,
+                        canRetry = playback.canRetry,
                         previousEnabled = liveQueue.hasPrevious ||
                             playback.positionMs > BACK_RESTARTS_AFTER_MS,
                         progress = if (playback.durationMs > 0L) {
@@ -5443,6 +5456,7 @@ private fun DesktopTopBar(
     videoId: String?,
     isPlaying: Boolean,
     isLoading: Boolean,
+    canRetry: Boolean,
     previousEnabled: Boolean,
     progress: Float,
     volume: Float,
@@ -5546,6 +5560,13 @@ private fun DesktopTopBar(
                                     modifier = Modifier.size(18.dp),
                                     color = Color.White,
                                     strokeWidth = 2.dp,
+                                )
+                            } else if (canRetry) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    DesktopStrings["retry", "Retry"],
+                                    tint = Color.White,
+                                    modifier = Modifier.size(23.dp),
                                 )
                             } else {
                                 Icon(

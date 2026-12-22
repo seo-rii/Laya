@@ -217,4 +217,10 @@
     <string name="d_model_failed">Не удалось загрузить. Проверьте подключение и повторите попытку.</string>
     <string name="youtube_premium_audio">Аудио YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Для аккаунтов YouTube Premium: потоковое аудио 256 кбит/с. На бесплатном аккаунте оставьте выключенным, иначе треки будут запускаться медленнее.</string>
+    <string name="lyrics_this_track">Этот трек</string>
+    <string name="lyrics_all_tracks">Все треки</string>
+    <string name="lyrics_text_size">Размер текста песни</string>
+    <string name="lyrics_text_weight">Толщина шрифта</string>
+    <string name="lyrics_show_provider">Показывать источник текста</string>
+    <string name="lyrics_sample">Строчка из песни</string>
 </resources>

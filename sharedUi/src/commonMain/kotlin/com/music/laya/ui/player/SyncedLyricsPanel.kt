@@ -3,6 +3,7 @@ package com.music.laya.ui.player
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.music.laya.data.lyrics.LyricLine
+import com.music.laya.data.lyrics.LyricTimeline
 import com.music.laya.playback.PlaybackPosition
 import com.music.laya.ui.haptics.rememberHaptics
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,15 +26,17 @@ fun SyncedLyricsPanel(
     /** A translation or romanization drawn small under each line — see [rememberLyricsVersions]. */
     subLines: List<LyricLine>? = null,
     modifier: Modifier = Modifier,
+    timeline: LyricTimeline? = null,
 ) {
+    val playhead = rememberLyricPlayhead(position, timeline)
     LyricsPanel(
         lines = lines,
         subLines = subLines,
         trackKey = trackKey,
-        playhead = rememberLyricPlayhead(position),
+        playhead = playhead,
         looking = looking,
         isPlaying = isPlaying,
-        onSeekToLine = onSeekToLine,
+        onSeekToLine = { onSeekToLine(playhead.seekTarget(it)) },
         controlsOpen = true,
         onRevealControls = {},
         onHideControls = {},

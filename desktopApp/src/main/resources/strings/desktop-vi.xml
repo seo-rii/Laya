@@ -211,4 +211,10 @@
     <string name="d_model_failed">Tải xuống không thành công. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="youtube_premium_audio">Âm thanh YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Dành cho tài khoản YouTube Premium: phát âm thanh 256 kbps. Hãy tắt nếu dùng tài khoản miễn phí, nếu không bài hát sẽ bắt đầu chậm hơn.</string>
+    <string name="lyrics_this_track">Bài này</string>
+    <string name="lyrics_all_tracks">Tất cả bài hát</string>
+    <string name="lyrics_text_size">Cỡ lời bài hát</string>
+    <string name="lyrics_text_weight">Độ đậm phông chữ</string>
+    <string name="lyrics_show_provider">Hiện nguồn lời bài hát</string>
+    <string name="lyrics_sample">Một dòng lời bài hát</string>
 </resources>

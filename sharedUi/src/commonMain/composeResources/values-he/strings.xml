@@ -1145,4 +1145,10 @@
     <string name="folder_unavailable">לא ניתן עוד לפתוח את התיקייה הזו. בחרו אותה שוב.</string>
     <string name="stop_using_folder">להפסיק לקרוא את התיקייה הזו</string>
     <string name="stop_using_folder_subtitle">מוזיקה מקומית חוזרת לתיקייה של Laya בלבד</string>
+    <string name="lyrics_this_track">השיר הזה</string>
+    <string name="lyrics_all_tracks">כל השירים</string>
+    <string name="lyrics_text_size">גודל מילות השיר</string>
+    <string name="lyrics_text_weight">עובי הגופן</string>
+    <string name="lyrics_show_provider">הצגת מקור המילים</string>
+    <string name="lyrics_sample">שורה מתוך השיר</string>
 </resources>

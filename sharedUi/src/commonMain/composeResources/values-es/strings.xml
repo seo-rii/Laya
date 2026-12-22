@@ -1145,4 +1145,10 @@
     <string name="folder_unavailable">Ya no se puede abrir esta carpeta. Elígela de nuevo.</string>
     <string name="stop_using_folder">Dejar de leer esta carpeta</string>
     <string name="stop_using_folder_subtitle">Música local vuelve a usar solo la carpeta de Laya</string>
+    <string name="lyrics_this_track">Esta canción</string>
+    <string name="lyrics_all_tracks">Todas las canciones</string>
+    <string name="lyrics_text_size">Tamaño de la letra</string>
+    <string name="lyrics_text_weight">Grosor de la fuente</string>
+    <string name="lyrics_show_provider">Mostrar el proveedor de la letra</string>
+    <string name="lyrics_sample">Una línea de la canción</string>
 </resources>

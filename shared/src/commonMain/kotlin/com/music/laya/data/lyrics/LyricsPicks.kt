@@ -28,6 +28,7 @@ object LyricsPicks {
     private val picks = LinkedHashMap<String, LyricsSource>()
     private val fs = FileSystem.SYSTEM
     private var file: Path? = null
+    private var writeRevision = 0L
     private val writes = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     /** Bumped on every pick, so a lookup running outside the player (the lock screen's) can redo its own. */
@@ -35,8 +36,9 @@ object LyricsPicks {
 
     /** Reads the saved picks from [path] and saves every later one there. */
     fun install(path: Path) {
-        val saved = runCatching { fs.read(path) { readUtf8() } }.getOrNull().orEmpty()
         synchronized(lock) {
+            val saved = runCatching { fs.read(path) { readUtf8() } }.getOrNull().orEmpty()
+            writeRevision++
             file = path
             saved.lineSequence().forEach { line ->
                 val id = line.substringBefore('\t')
@@ -49,17 +51,19 @@ object LyricsPicks {
     operator fun get(videoId: String): LyricsSource? = synchronized(lock) { picks[videoId] }
 
     operator fun set(videoId: String, source: LyricsSource) {
-        synchronized(lock) {
+        val revision = synchronized(lock) {
             picks.remove(videoId)
             picks[videoId] = source
             while (picks.size > MAX_PICKS) picks.remove(picks.keys.first())
+            ++writeRevision
         }
         version.update { it + 1 }
-        val path = file ?: return
         writes.launch {
             synchronized(lock) {
-                // Taken here, not at the pick: writes can run out of order, and each one writing the newest
-                // state means a late one never puts back an older.
+                // An earlier queued writer could otherwise replace a freshly reloaded file
+                // with a second copy of the last selection.
+                if (writeRevision != revision) return@synchronized
+                val path = file ?: return@synchronized
                 val snapshot = picks.entries.joinToString("\n") { "${it.key}\t${it.value.name}" }
                 runCatching {
                     fs.createDirectories(path.parent!!)

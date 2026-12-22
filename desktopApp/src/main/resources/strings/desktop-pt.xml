@@ -213,4 +213,10 @@
     <string name="d_model_failed">Falha no download. Verifique sua conexão e tente novamente.</string>
     <string name="youtube_premium_audio">Áudio do YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Para contas YouTube Premium: transmite áudio a 256 kbps. Deixe desativado em uma conta gratuita, ou as músicas vão demorar mais para começar.</string>
+    <string name="lyrics_this_track">Esta música</string>
+    <string name="lyrics_all_tracks">Todas as músicas</string>
+    <string name="lyrics_text_size">Tamanho da letra</string>
+    <string name="lyrics_text_weight">Espessura da fonte</string>
+    <string name="lyrics_show_provider">Mostrar provedor da letra</string>
+    <string name="lyrics_sample">Um verso da canção</string>
 </resources>

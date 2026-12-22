@@ -213,4 +213,10 @@
     <string name="d_model_failed">डाउनलोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="youtube_premium_audio">YouTube Premium ऑडियो</string>
     <string name="youtube_premium_audio_subtitle">YouTube Premium खातों के लिए: 256 kbps ऑडियो स्ट्रीम करें। मुफ़्त खाते पर इसे बंद रखें, वरना गाने धीमे शुरू होंगे।</string>
+    <string name="lyrics_this_track">यह गाना</string>
+    <string name="lyrics_all_tracks">सभी गाने</string>
+    <string name="lyrics_text_size">बोल का आकार</string>
+    <string name="lyrics_text_weight">फ़ॉन्ट की मोटाई</string>
+    <string name="lyrics_show_provider">बोल का स्रोत दिखाएँ</string>
+    <string name="lyrics_sample">गाने की एक पंक्ति</string>
 </resources>

@@ -195,10 +195,10 @@ private fun LockScreen(onClose: () -> Unit) {
     val controller = rememberMediaController()
     val state = rememberPlayerState(controller)
     val song = state.song
-    val serviceLyrics by ServiceLyrics.lines.collectAsState()
+    val serviceLyrics by ServiceLyrics.fetched.collectAsState()
     val shownLyrics by ServiceLyrics.shown.collectAsState()
     // The app's own choice for this track when it has made one; the service's lookup otherwise.
-    val lyrics = shownLyrics?.takeIf { it.videoId == song?.videoId }?.lines ?: serviceLyrics.takeIf { shownLyrics?.videoId != song?.videoId }
+    val sheet = ServiceLyrics.forTrack(song?.videoId, shownLyrics, serviceLyrics)
     // The app's translation or romanization, line for line with its own lyrics — so only over those.
     val onShow by LyricsOnShow.subLines.collectAsState()
     val subLines = onShow?.takeIf { it.first == song?.videoId && shownLyrics?.videoId == song?.videoId }?.second
@@ -317,11 +317,12 @@ private fun LockScreen(onClose: () -> Unit) {
             ) {
                 Clock()
                 Box(Modifier.fillMaxWidth().height(260.dp).padding(top = 16.dp)) {
-                    val lines = lyrics
+                    val lines = sheet?.lines
                     // Only timed lyrics: plain text can't follow the song, so none is shown rather than that.
                     if (song != null && lines != null && lines.any { it.timeMs > 0 }) {
                         SyncedLyricsPanel(
                             lines = lines,
+                            timeline = sheet?.timeline,
                             trackKey = song.videoId,
                             position = state.position,
                             looking = false,

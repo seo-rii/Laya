@@ -1145,4 +1145,10 @@
     <string name="folder_unavailable">Dieser Ordner kann nicht mehr geöffnet werden. Wähle ihn erneut.</string>
     <string name="stop_using_folder">Diesen Ordner nicht mehr lesen</string>
     <string name="stop_using_folder_subtitle">Lokale Musik nutzt wieder nur Layas eigenen Ordner</string>
+    <string name="lyrics_this_track">Dieser Titel</string>
+    <string name="lyrics_all_tracks">Alle Titel</string>
+    <string name="lyrics_text_size">Liedtextgröße</string>
+    <string name="lyrics_text_weight">Schriftstärke</string>
+    <string name="lyrics_show_provider">Liedtextquelle anzeigen</string>
+    <string name="lyrics_sample">Eine Zeile aus dem Lied</string>
 </resources>

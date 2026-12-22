@@ -66,6 +66,8 @@ import com.music.laya.playback.QueueTimeline.asQueueEntry
 import com.music.laya.data.listentogether.partyQueueIndexOf
 import com.music.laya.data.listentogether.partyUpcomingAfter
 import com.music.laya.ui.LyricsProviderState
+import com.music.laya.ui.components.LyricsAppearanceControls
+import com.music.laya.data.lyrics.LyricTimeline
 import com.music.laya.data.lyrics.LyricsPicks
 import com.music.laya.data.lyrics.LyricsSource
 import com.music.laya.ui.player.LyricsSidePanel
@@ -2474,14 +2476,6 @@ fun LayaDesktopApp() {
         lyricsSearchTick++
     }
 
-    // The song menu's lyrics offset nudges the whole synced lyric against the clock. It is a
-    // per-track adjustment, so a new track starts back at zero; the desktop owns the reset so the
-    // phone's sheet, which carries the offset across tracks, is left alone.
-    val lyricsOffsetMs by DesktopPlayerSettings.lyricsOffsetMs.collectAsState()
-    LaunchedEffect(selectedSong?.videoId) {
-        DesktopPlayerSettings.setLyricsOffsetMs(0)
-    }
-
     LaunchedEffect(selectedSong?.videoId, animatedCanvas) {
         val current = selectedSong
         if (current == null || !animatedCanvas) {
@@ -4443,7 +4437,10 @@ fun LayaDesktopApp() {
                                     lyricsProviders = menuLyricsProviders,
                                     onSelectLyricsProvider = { label -> pickLyrics(label) },
                                     onSearchLyrics = { title, artist -> searchLyrics(title, artist) },
-                                    lyricsOffsetMs = lyricsOffsetMs,
+                                    lyricsTimeline = remember(playerSong.videoId, sharedLyricsSource, sharedLyrics) {
+                                        LyricTimeline.from(playerSong.videoId, sharedLyricsSource, sharedLyrics)
+                                    },
+                                    lyricsOffsetMs = DesktopPlayerSettings.lyricsOffsetMs.collectAsState().value,
                                     onSetLyricsOffset = { DesktopPlayerSettings.setLyricsOffsetMs(it) },
                                     onDismiss = { playerMenuOpen = false },
                                 )
@@ -7545,6 +7542,17 @@ private fun DesktopSettingsScreen(
                             lyricsBlur,
                             onLyricsBlurChange,
                         )
+                        val sizeLabel = DesktopStrings["lyrics_text_size", "Lyrics size"]
+                        val weightLabel = DesktopStrings["lyrics_text_weight", "Font weight"]
+                        val providerLabel = DesktopStrings["lyrics_show_provider", "Show lyrics provider"]
+                        if (settingsRowVisible(sizeLabel, "$weightLabel $providerLabel")) {
+                            LyricsAppearanceControls(
+                                sizeLabel,
+                                weightLabel,
+                                providerLabel,
+                                DesktopStrings["lyrics_sample", "A line of music"],
+                            )
+                        }
                         SettingsNavigationRow(
                             title = DesktopStrings["lyrics_sources", "Lyrics sources"],
                             subtitle = enabledLyricsSources

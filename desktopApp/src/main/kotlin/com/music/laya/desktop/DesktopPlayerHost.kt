@@ -11,6 +11,7 @@ import com.music.laya.data.lyrics.LyricLine
 import com.music.laya.data.lyrics.LyricsSource
 import com.music.laya.data.lyrics.LyricsTranslation
 import com.music.laya.data.model.Song
+import com.music.laya.data.settings.AppSettings
 import com.music.laya.data.settings.AudioQuality
 import com.music.laya.data.settings.LastPlayerScreen
 import com.music.laya.data.settings.MixBlend
@@ -24,8 +25,6 @@ import com.music.laya.ui.player.MusicVideoQualityUi
 import com.music.laya.ui.player.LyricsRomanizationResult
 import com.music.laya.ui.player.LyricsShareRequest
 import com.music.laya.ui.player.LyricsTranslationResult
-import com.music.laya.ui.player.MAX_LYRICS_OFFSET_MS
-import com.music.laya.ui.player.MIN_LYRICS_OFFSET_MS
 import com.music.laya.ui.player.OutputFormatUi
 import com.music.laya.ui.player.PartyUi
 import com.music.laya.ui.player.PlayerHost
@@ -236,9 +235,9 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
     )
     override val legacyMeshGradient = MutableStateFlow(false)
     override val lyricsBlur = MutableStateFlow(true)
-    override val lyricsOffsetMs = MutableStateFlow(
-        persistence.int(KEY_LYRICS_OFFSET, 0).coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS),
-    )
+    // The old desktop preference was reset on every track change and may still contain
+    // the last song's correction. Only the shared settings store holds a global shift.
+    override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
     override val lyricsSourceOrder = MutableStateFlow<List<LyricsSource>>(LyricsSource.offered)
 
     // A desktop is never on a metered link as far as this app can tell.
@@ -266,11 +265,7 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
         persistence.saveString(KEY_LAST_SCREEN, value.name)
     }
 
-    override fun setLyricsOffsetMs(value: Int) {
-        val clamped = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
-        lyricsOffsetMs.value = clamped
-        persistence.saveInt(KEY_LYRICS_OFFSET, clamped)
-    }
+    override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
 
     override fun setReverbEnabled(value: Boolean) = DesktopReverbSettings.setEnabled(value)
 
@@ -284,7 +279,6 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
 
     private const val KEY_LAST_SCREEN = "last_player_screen"
     private const val KEY_VIDEO_SCALE = "video_scale"
-    private const val KEY_LYRICS_OFFSET = "lyrics_offset_ms"
 }
 
 /** Which glyph a mixer gets, from the only thing Java Sound says about it: its name. */

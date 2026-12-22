@@ -115,6 +115,7 @@ import com.music.laya.data.innertube.InnertubeParser
 import com.music.laya.data.YtMusicRepository
 import com.music.laya.data.lyrics.EmbeddedLyrics
 import com.music.laya.data.lyrics.LyricLine
+import com.music.laya.data.lyrics.LyricTimeline
 import com.music.laya.data.lyrics.LyricsPicks
 import com.music.laya.data.lyrics.LyricsRepository
 import com.music.laya.data.lyrics.LyricsSource
@@ -249,15 +250,20 @@ const val ACTION_TOGGLE_FAVORITE = "com.music.laya.action.TOGGLE_FAVORITE"
  * lock-screen player so it needs no lookup of its own. Null while there are none.
  */
 object ServiceLyrics {
-    val lines = kotlinx.coroutines.flow.MutableStateFlow<List<LyricLine>?>(null)
+    val fetched = kotlinx.coroutines.flow.MutableStateFlow<Shown?>(null)
 
     /**
      * What the app's own player settled on for a track — its automatic pick or the provider picked by
-     * hand — once its lookup has finished: the lock screen shows that rather than [lines], so the two
+     * hand — once its lookup has finished: the lock screen prefers that over [fetched], so the two
      * never disagree (the service's lookup can land on another provider). Null lines: none found.
      */
-    data class Shown(val videoId: String, val lines: List<LyricLine>?)
+    data class Shown(val videoId: String, val lines: List<LyricLine>?, val source: LyricsSource?) {
+        val timeline = LyricTimeline.from(videoId, source, lines)
+    }
     val shown = kotlinx.coroutines.flow.MutableStateFlow<Shown?>(null)
+
+    fun forTrack(videoId: String?, selected: Shown?, fallback: Shown?): Shown? =
+        selected?.takeIf { it.videoId == videoId } ?: fallback?.takeIf { it.videoId == videoId }
 }
 
 /** Session command used by the media notification's and the 4×1 widget's Shuffle button. */
@@ -923,9 +929,9 @@ class PlaybackService : MediaLibraryService() {
     private val sessionSongHistory = mutableListOf<Song>()
 
     private var serviceLyricsJob: Job? = null
-    private var serviceLyrics: List<LyricLine>?
-        get() = ServiceLyrics.lines.value
-        set(value) { ServiceLyrics.lines.value = value }
+    private var serviceLyrics: ServiceLyrics.Shown?
+        get() = ServiceLyrics.fetched.value
+        set(value) { ServiceLyrics.fetched.value = value }
     private var lastPublishedSubtitle: String? = null
     private var lyricsTickerJob: Job? = null
 
@@ -8142,6 +8148,7 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsJob?.cancel()
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
             val localUri = currentSong.localUri
+            var source: LyricsSource? = null
             var lines: List<LyricLine>? = null
             if (localUri != null) {
                 lines = SavedLyrics.read(currentSong.videoId) ?: EmbeddedLyrics.forUri(this@PlaybackService, localUri)
@@ -8163,9 +8170,11 @@ class PlaybackService : MediaLibraryService() {
                 val found = pick?.let { ask(setOf(it), listOf(it), false) }
                     ?: ask(AppSettings.lyricsSources.value, AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value)
                 lines = found?.lines
+                source = found?.source
             }
+            val fetched = ServiceLyrics.Shown(currentSong.videoId, lines, source)
             withContext(Dispatchers.Main) {
-                serviceLyrics = lines
+                serviceLyrics = fetched
                 if (player?.isPlaying == true) {
                     updateLyricSubtitle()
                 }
@@ -8192,12 +8201,14 @@ class PlaybackService : MediaLibraryService() {
     private fun updateLyricSubtitle() {
         val exoPlayer = player ?: return
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
-        val lines = serviceLyrics
-        val pos = exoPlayer.currentPosition
+        val sheet = ServiceLyrics.forTrack(currentSong.videoId, ServiceLyrics.shown.value, serviceLyrics)
+        val lines = sheet?.lines
         // Not on TV: the line changes every second or two, and each change is a
         // metadata update to the session the home screen's Now Playing card
         // reads. The card wants a steady title and artist, not a ticker.
-        val subtitleText = if (!isTv && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
+        val subtitleText = if (!isTv && sheet != null && !lines.isNullOrEmpty() && AppSettings.syncedLyrics.value) {
+            val offset = AppSettings.lyricsOffsetMs.value + AppSettings.lyricsTuning.offset(sheet.timeline)
+            val pos = (exoPlayer.currentPosition - offset).coerceAtLeast(0L)
             val idx = lines.indexOfLast { it.timeMs <= pos }
             val currentLine = lines.getOrNull(idx)
             if (currentLine != null && !currentLine.isGap && currentLine.text.isNotBlank()) {

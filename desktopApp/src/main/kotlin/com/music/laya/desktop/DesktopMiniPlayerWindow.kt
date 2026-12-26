@@ -65,11 +65,14 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,6 +89,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.music.laya.data.model.Song
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import laya.desktopapp.generated.resources.Res
 import laya.desktopapp.generated.resources.logo
 import org.jetbrains.compose.resources.painterResource
@@ -150,7 +154,7 @@ internal fun DesktopMiniPlayerWindow() {
         title = "Laya",
         icon = painterResource(Res.drawable.logo),
         undecorated = true,
-        transparent = true,
+        transparent = !DesktopPlatform.isWindows,
         alwaysOnTop = true,
         resizable = false,
         // Esc, ⌘W, or the shortcut that opened it — ⌥⌘M, Ctrl+Alt+M elsewhere — as Apple Music's.
@@ -175,7 +179,12 @@ internal fun DesktopMiniPlayerWindow() {
             state.size = size
             state.position = position
         }
-        val playback = DesktopMusicVideo.playback?.collectAsState()?.value ?: DesktopPlaybackState()
+        if (state.isMinimized) return@Window
+        val source = DesktopMusicVideo.playback
+        val playback = source?.let {
+            remember(it) { it.distinctUntilChanged(::sameMiniPlayerFrame) }
+                .collectAsState(it.value).value
+        } ?: DesktopPlaybackState()
         MaterialTheme(colorScheme = desktopColorScheme(), typography = desktopTypography()) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
                 // The close button shows on hover, top left, as on Apple Music's.
@@ -206,13 +215,17 @@ internal fun DesktopMiniPlayerWindow() {
     }
 }
 
+/** Rounded where the window is transparent. Windows' is opaque, and corners cut from it would show white. */
+private fun miniWindowShape(radius: Dp): Shape =
+    if (DesktopPlatform.isWindows) RectangleShape else RoundedCornerShape(radius)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WindowScope.TallMiniPlayer(playback: DesktopPlaybackState) {
     val song = playback.song
     val videoId by DesktopMiniWindow.videoId.collectAsState()
     val cover = rememberMiniCover(song, ART_PX)
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color.Black)) {
+    Box(Modifier.fillMaxSize().clip(miniWindowShape(18.dp)).background(Color.Black)) {
         WindowDraggableArea(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 cover(song?.thumbnailUrl.artworkAt(ART_PX), Modifier.fillMaxSize())
@@ -293,7 +306,7 @@ private fun WindowScope.TallMiniPlayer(playback: DesktopPlaybackState) {
 private fun WindowScope.CompactMiniPlayer(playback: DesktopPlaybackState) {
     val song = playback.song
     val cover = rememberMiniCover(song, ROW_ART_PX)
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A2A2D))) {
+    Box(Modifier.fillMaxSize().clip(miniWindowShape(16.dp)).background(Color(0xFF2A2A2D))) {
         // Glass from the cover itself, since the window has no system material of its own.
         cover(song?.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.fillMaxSize().blur(40.dp))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)))
@@ -458,6 +471,11 @@ private fun PlainButton(
 
 @Composable
 private fun TimeText(text: String) = Text(text, fontSize = 10.sp, color = SECONDARY, maxLines = 1)
+
+/** Sink timestamps, analysis and volume updates do not change this window's transport. */
+internal fun sameMiniPlayerFrame(a: DesktopPlaybackState, b: DesktopPlaybackState): Boolean =
+    a.song == b.song && a.isPlaying == b.isPlaying && a.durationMs == b.durationMs &&
+        a.positionMs == b.positionMs && qualityLabel(a) == qualityLabel(b)
 
 /** The badge Apple Music prints between the times: the best thing the stream can claim. */
 private fun qualityLabel(playback: DesktopPlaybackState): String? {

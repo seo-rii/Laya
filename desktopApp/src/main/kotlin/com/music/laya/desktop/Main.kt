@@ -33,6 +33,8 @@ import org.jetbrains.compose.resources.painterResource
 fun main() {
     // Before any WebView exists, so the sign-in window can start over with an empty jar.
     DesktopWebCookies.install()
+    // Install the route selector before the first HTTP client captures the system default.
+    DesktopNetwork.install()
     DesktopLossless.install()
     DesktopWindowVisibility.install()
     // The shared settings the desktop reads (the Home dials, colour background, splash): without

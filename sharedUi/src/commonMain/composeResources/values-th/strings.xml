@@ -138,6 +138,9 @@
     <string name="personal_phone">โทรศัพท์ของ %1$s</string>
     <string name="this_phone">โทรศัพท์เครื่องนี้</string>
     <string name="albums">อัลบั้ม</string>
+    <string name="discography">ผลงานเพลงทั้งหมด</string>
+    <string name="singles">ซิงเกิล</string>
+    <string name="eps">EP</string>
     <string name="artists">ศิลปิน</string>
     <string name="card_plays_format">%1$s ครั้งที่เล่น</string>
     <string name="card_songs_format">%1$s เพลง</string>

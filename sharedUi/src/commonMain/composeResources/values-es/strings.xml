@@ -138,6 +138,9 @@
     <string name="personal_phone">Teléfono de %1$s</string>
     <string name="this_phone">Este teléfono</string>
     <string name="albums">Álbumes</string>
+    <string name="discography">Discografía</string>
+    <string name="singles">Sencillos</string>
+    <string name="eps">EPs</string>
     <string name="artists">Artistas</string>
     <string name="card_plays_format">%1$s reproducciones</string>
     <string name="card_songs_format">%1$s canciones</string>

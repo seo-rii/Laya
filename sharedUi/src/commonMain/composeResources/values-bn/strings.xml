@@ -113,6 +113,9 @@
     <string name="personal_phone">%1$s-এর ফোন</string>
     <string name="this_phone">এই ফোন</string>
     <string name="albums">অ্যালবাম</string>
+    <string name="discography">ডিস্কোগ্রাফি</string>
+    <string name="singles">সিঙ্গল</string>
+    <string name="eps">EP</string>
     <string name="artists">শিল্পী</string>
     <string name="card_plays_format">%1$s বার চালানো</string>
     <string name="card_songs_format">%1$sটি গান</string>

@@ -61,6 +61,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import com.music.laya.data.model.LibraryState
+import com.music.laya.data.model.Discography
+import com.music.laya.data.model.ReleaseKind
+import com.music.laya.data.model.releaseSubtitle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -68,6 +71,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -368,7 +373,15 @@ fun DetailScreen(
     val fullBleed = isArtist || page.thumbnailUrl != null
     // Whether the top release card's album is already saved isn't on the shelf
     // item; it is read off the album once, as soon as the card is known.
-    val topReleaseId = if (isArtist) page.sections.topRelease()?.browseId else null
+    val catalogue = remember(isArtist, page.sections) { if (isArtist) Discography(page.sections) else null }
+    var releaseKind by remember(page.browseId) { mutableStateOf<ReleaseKind?>(null) }
+    val releaseTitle = stringResource(Res.string.discography)
+    val releaseShelf = remember(catalogue, releaseKind, releaseTitle) {
+        catalogue?.takeIf { it.all.isNotEmpty() }?.let { HomeShelf(releaseTitle, it.items(releaseKind)) }
+    }
+    val sections = listOfNotNull(releaseShelf) + (catalogue?.otherSections ?: page.sections)
+    val topRelease = catalogue?.all?.firstOrNull()
+    val topReleaseId = topRelease?.browseId
     LaunchedEffect(topReleaseId) { topReleaseId?.let { onLoadReleaseLibrary?.invoke(it) } }
     // Apple Music's hero photo and title logo for this artist, found by name.
     // Null until (and unless) it arrives; the YouTube header stands in meanwhile.
@@ -604,7 +617,6 @@ fun DetailScreen(
             }
 
             // The first release on the shelves below, pulled out as a card of its own.
-            val topRelease = if (isArtist) page.sections.topRelease() else null
             if (topRelease != null) {
                 item(key = "top-release") {
                     TopReleaseCard(
@@ -681,7 +693,7 @@ fun DetailScreen(
                 } else if (isArtist) {
                     // An artist's full song list would bury the album shelves, so
                     // it pages sideways four at a time and stops at twenty.
-                    item {
+                    if (state.data.isNotEmpty()) item {
                         val top = state.data.take(MAX_ARTIST_SONGS)
                         val isCurrentRow = playingRowMatcher(top, currentSong)
                         SectionHeading(
@@ -799,8 +811,8 @@ fun DetailScreen(
                 }
             }
 
-            // Albums / Singles & EPs carousels (artist pages).
-            items(page.sections) { shelf ->
+            // Artist catalogue, related rows and alternate album editions.
+            items(sections) { shelf ->
                 val canShowAll = shelf.items.size > ARTIST_ROW_MAX_ITEMS
                 val displayItems = remember(shelf.items) {
                     if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
@@ -813,6 +825,10 @@ fun DetailScreen(
                         horizontalPadding = ARTIST_CONTENT_GUTTER,
                     )
                     val carouselState = rememberLazyListState()
+                    if (shelf === releaseShelf && catalogue != null && catalogue.kinds.isNotEmpty()) {
+                        ReleaseFilters(catalogue.kinds, releaseKind, palette) { releaseKind = it }
+                        LaunchedEffect(releaseKind) { carouselState.scrollToItem(0) }
+                    }
                     LazyRow(
                         state = carouselState,
                         contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
@@ -2044,38 +2060,42 @@ private fun SuggestedSongRow(
     }
 }
 
-/**
- * The newest release on an artist's shelves — an album, or a single or EP that
- * came out after it. Playlists, videos and related artists share these shelves
- * and are skipped: only an `MPRE…` browse id is a release.
- *
- * Newest by the year in the card's subtitle, which is all a shelf item says
- * about when. Ties and releases with no year keep YouTube's own order, which
- * lists albums first.
- */
-private fun List<HomeShelf>.topRelease(): ShelfItem? =
-    asSequence()
-        .flatMap { it.items.asSequence() }
-        .filter { it.browseId?.startsWith("MPRE") == true }
-        .withIndex()
-        .maxWithOrNull(
-            compareBy<IndexedValue<ShelfItem>> { it.value.releaseYear() ?: 0 }
-                .thenByDescending { it.index },
-        )?.value
-
-private val RELEASE_YEAR = Regex("""\b(19|20)\d{2}\b""")
-
-private fun ShelfItem.releaseYear(): Int? =
-    RELEASE_YEAR.find(subtitle)?.value?.toIntOrNull()
-
-/** "Recent Single" and "Recent EP" where the card says so, otherwise "Recent Album". */
-private fun ShelfItem.recentLabel(): StringResource {
-    val kind = subtitle.lowercase()
-    return when {
-        kind.contains("single") -> Res.string.recent_single
-        Regex("""\bep\b""").containsMatchIn(kind) -> Res.string.recent_ep
-        else -> Res.string.recent_album
+@Composable
+private fun ReleaseFilters(
+    kinds: List<ReleaseKind>,
+    selected: ReleaseKind?,
+    palette: ArtworkPalette,
+    onSelect: (ReleaseKind?) -> Unit,
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(listOf<ReleaseKind?>(null) + kinds) { kind ->
+            val title = when (kind) {
+                null -> Res.string.home_chip_all
+                ReleaseKind.ALBUM -> Res.string.albums
+                ReleaseKind.SINGLE -> Res.string.singles
+                ReleaseKind.EP -> Res.string.eps
+            }
+            FilterChip(
+                selected = kind == selected,
+                onClick = { onSelect(kind) },
+                label = { Text(stringResource(title)) },
+                colors = FilterChipDefaults.filterChipColors(
+                    labelColor = palette.onBackground,
+                    selectedContainerColor = palette.onBackground,
+                    selectedLabelColor = palette.background,
+                ),
+            )
+        }
     }
+}
+
+private fun ShelfItem.recentLabel(): StringResource = when (release?.kind) {
+    ReleaseKind.SINGLE -> Res.string.recent_single
+    ReleaseKind.EP -> Res.string.recent_ep
+    else -> Res.string.recent_album
 }
 
 /**
@@ -2124,7 +2144,7 @@ private fun TopReleaseCard(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = item.subtitle,
+                text = item.releaseSubtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.onBackgroundVariant,
                 maxLines = 1,
@@ -2212,7 +2232,7 @@ private fun SectionCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = item.subtitle,
+            text = item.releaseSubtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = palette.onBackgroundVariant,
             maxLines = 1,

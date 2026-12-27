@@ -74,6 +74,9 @@
     </plurals>
     <string name="songs">Brani</string>
     <string name="artists">Artisti</string>
+    <string name="discography">Discografia</string>
+    <string name="singles">Singoli</string>
+    <string name="eps">EP</string>
     <string name="albums">Album</string>
     <string name="no_album_metadata">Nessuno di questi brani indica da quale album proviene.</string>
     <string name="search_empty">Cerca milioni di brani su YouTube Music.</string>

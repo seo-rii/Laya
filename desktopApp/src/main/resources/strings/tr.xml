@@ -57,6 +57,9 @@
     </plurals>
     <string name="songs">Şarkılar</string>
     <string name="artists">Sanatçılar</string>
+    <string name="discography">Diskografi</string>
+    <string name="singles">Tekliler</string>
+    <string name="eps">EP’ler</string>
     <string name="albums">Albümler</string>
     <string name="no_album_metadata">Bu parçaların hiçbiri hangi albümden geldiğini belirtmiyor.</string>
     <string name="search_empty">YouTube Music\'te milyonlarca şarkı arayın.</string>

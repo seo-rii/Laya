@@ -138,6 +138,9 @@
     <string name="personal_phone">%1$s のスマートフォン</string>
     <string name="this_phone">このスマートフォン</string>
     <string name="albums">アルバム</string>
+    <string name="discography">ディスコグラフィー</string>
+    <string name="singles">シングル</string>
+    <string name="eps">EP</string>
     <string name="artists">アーティスト</string>
     <string name="card_plays_format">%1$s 回再生</string>
     <string name="card_songs_format">%1$s 曲</string>

@@ -138,6 +138,9 @@
     <string name="personal_phone">Điện thoại của %1$s</string>
     <string name="this_phone">Điện thoại này</string>
     <string name="albums">Album</string>
+    <string name="discography">Danh sách đĩa nhạc</string>
+    <string name="singles">Đĩa đơn</string>
+    <string name="eps">EP</string>
     <string name="artists">Nghệ sĩ</string>
     <string name="card_plays_format">%1$s lượt phát</string>
     <string name="card_songs_format">%1$s bài hát</string>

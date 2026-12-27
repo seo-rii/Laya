@@ -54,6 +54,8 @@ class DynamicLruCacheEvictor(
     private val headBudgetBytes: Long = DEFAULT_HEAD_BUDGET_BYTES,
 ) : CacheEvictor {
 
+    @Volatile var playingId: String? = null
+
     private val leastRecentlyUsed = TreeSet<CacheSpan>(::compare)
 
     /**
@@ -108,21 +110,15 @@ class DynamicLruCacheEvictor(
      * the next write to notice — otherwise a lowered limit only takes effect
      * whenever the listener next happens to play something.
      */
-    fun applyNow(cache: Cache) = evictCache(cache, 0)
+    fun applyNow(cache: Cache) = synchronized(cache) { evictCache(cache, 0) }
 
     private fun evictCache(cache: Cache, requiredSpace: Long) {
         while (currentSize + requiredSpace > maxBytes) {
-            if (leastRecentlyUsed.isNotEmpty()) {
-                cache.removeSpan(leastRecentlyUsed.first())
-                continue
-            }
-            // Nothing left but protected heads. Releasing the oldest back to
-            // ordinary LRU is what stops the exemption from becoming a way to
-            // wedge the cache above its own ceiling: the loop then evicts it on
-            // the next pass like any other span.
-            val oldest = protectedHeads.pollFirst() ?: return
-            protectedSize -= oldest.length
-            leastRecentlyUsed.add(oldest)
+            val current = playingId
+            val oldest = leastRecentlyUsed.firstOrNull { !playingEntry(it.key, current) }
+                ?: protectedHeads.firstOrNull { !playingEntry(it.key, current) }
+                ?: return // A large active track can temporarily exceed the ceiling.
+            cache.removeSpan(oldest)
         }
     }
 

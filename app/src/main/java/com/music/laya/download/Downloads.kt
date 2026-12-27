@@ -177,7 +177,18 @@ object Downloads {
      *   one of many. Carried no further than [DownloadSession], which is the
      *   only thing that has to say *why* forty tracks are in the queue.
      */
+    private val automatic = mutableMapOf<String, Any>()
+
     fun enqueue(context: Context, song: Song, from: String? = null) {
+        enqueueIfIdle(context, song, from, null)
+    }
+
+    internal enum class EnqueueResult { SKIPPED, STARTED, SERVICE_UNAVAILABLE }
+
+    internal fun enqueueAutomatic(context: Context, song: Song, ticket: Any): EnqueueResult =
+        enqueueIfIdle(context, song, null, ticket)
+
+    private fun enqueueIfIdle(context: Context, song: Song, from: String?, ticket: Any?): EnqueueResult {
         val id = song.videoId
         // A copy straight out of the song cache spends no data, so the Wi-Fi
         // rule has nothing to say about it.
@@ -191,10 +202,17 @@ object Downloads {
                 DownloadSession.queued(song, from)
                 fail(id, WIFI_ONLY_REFUSAL)
             }
-            return
+            return EnqueueResult.SKIPPED
         }
         synchronized(lock) {
-            if (id in pending || id in running) return
+            // A cancelled transfer keeps its claim until its worker lets go. Asked for again
+            // meanwhile, the track waits for that rather than being taken for a duplicate.
+            if (id in pending || (id in running && running[id]?.isCancelled != true)) {
+                // A manual tap takes ownership even if this transfer began automatically.
+                if (ticket == null) automatic.remove(id)
+                return EnqueueResult.SKIPPED
+            }
+            if (ticket != null) automatic[id] = ticket
             pending[id] = song
         }
         _active.update { it + (id to DownloadState.Queued) }
@@ -208,9 +226,11 @@ object Downloads {
             // means the queue has nothing to drain it and would sit there
             // looking accepted forever.
             Log.w(TAG, "could not start the download service: ${it.message}")
-            synchronized(lock) { pending.remove(id) }
+            synchronized(lock) { pending.remove(id); automatic.remove(id) }
             fail(id, "Downloads can't start right now")
+            return EnqueueResult.SERVICE_UNAVAILABLE
         }
+        return EnqueueResult.STARTED
     }
 
     /**
@@ -249,10 +269,38 @@ object Downloads {
      * told to run is no longer wanted, and stops it on arrival.
      */
     fun cancel(videoId: String) {
+        cancelIfOwned(videoId, null)
+    }
+
+    /** The system stopped the service: nothing left can run, and each row says so rather than vanishing. */
+    internal fun interrupt() {
+        val waiting = _active.value.filterValues { it is DownloadState.Queued || it is DownloadState.Running }.keys
+        val jobs = synchronized(lock) {
+            waiting.forEach { pending.remove(it); automatic.remove(it) }
+            running.values.filterNotNull()
+        }
+        jobs.forEach { it.cancel() }
+        waiting.forEach { fail(it, "Downloads can't start right now") }
+    }
+
+    internal suspend fun cancelAutomatic(videoId: String, ticket: Any) {
+        val job = cancelIfOwned(videoId, ticket) ?: return
+        // A new listener must not claim this id until the cancelled worker has finished cleanup.
+        withContext(kotlinx.coroutines.NonCancellable) {
+            job.join()
+            onIdle(videoId, job)
+        }
+    }
+
+    private fun cancelIfOwned(videoId: String, ticket: Any?): Job? {
         val job = synchronized(lock) {
+            if (ticket != null && (automatic[videoId] !== ticket ||
+                    (_active.value[videoId] !is DownloadState.Queued && _active.value[videoId] !is DownloadState.Running))) return null
+            automatic.remove(videoId)
             pending.remove(videoId)
-            if (videoId !in running) return@synchronized null
-            running.remove(videoId)
+            // Keep a live job reserved until onIdle. Remove a not-yet-attached claim immediately
+            // so onRunning cancels it instead of letting it start.
+            running[videoId] ?: running.remove(videoId)
         }
         job?.cancel()
         clear(videoId)
@@ -260,6 +308,7 @@ object Downloads {
         // check on, so it leaves the manager rather than sitting in it as a
         // permanent "cancelled" row.
         DownloadSession.forget(videoId)
+        return job
     }
 
     // ---- The record ---------------------------------------------------------
@@ -332,6 +381,7 @@ object Downloads {
         val uri = _saved.value[videoId]?.toUri() ?: return@withContext false
         val deleted = DownloadStore.delete(context, uri)
         forget(videoId)
+        LikedDownloads.deleted(context, videoId)
         deleted
     }
 
@@ -583,6 +633,8 @@ object Downloads {
             ?.let(::File)
             ?.lastModified()
             ?.takeIf { it > 0 }
+        // An adopted file arrives with neither; what was learned when it was written still holds.
+        val known = _savedMetadata.value[fetched.videoId]?.takeIf { it.uri == uri.toString() }
         val existingAdded = ids.firstNotNullOfOrNull { _savedMetadata.value[it]?.dateAddedSeconds }
         val dateAddedSeconds = resolvedDownloadDates(existingAdded, fileModifiedMillis).first
             ?: System.currentTimeMillis() / 1_000
@@ -603,11 +655,11 @@ object Downloads {
             videoId = fetched.videoId,
             title = fetched.title,
             artist = fetched.artist,
-            thumbnailUrl = savedArtwork ?: artworkUri ?: fetched.thumbnailUrl,
+            thumbnailUrl = savedArtwork ?: artworkUri ?: known?.thumbnailUrl ?: fetched.thumbnailUrl,
             durationText = fetched.durationText,
             albumName = album,
             uri = uri.toString(),
-            downloadFormat = downloadFormat,
+            downloadFormat = downloadFormat ?: known?.downloadFormat,
             dateAddedSeconds = dateAddedSeconds,
         )
         record(
@@ -796,7 +848,7 @@ object Downloads {
      * [cancel] for it would quietly do nothing.
      */
     internal fun takeNext(): Song? = synchronized(lock) {
-        val entry = pending.entries.firstOrNull() ?: return null
+        val entry = pending.entries.firstOrNull { it.key !in running } ?: return null
         pending.remove(entry.key)
         running[entry.key] = null
         entry.value
@@ -813,8 +865,12 @@ object Downloads {
     }
 
     /** [videoId] is finished, one way or another, and no longer holds a worker. */
-    internal fun onIdle(videoId: String) {
-        synchronized(lock) { running.remove(videoId) }
+    internal fun onIdle(videoId: String, job: Job) {
+        synchronized(lock) {
+            if (running[videoId] !== job) return
+            running.remove(videoId)
+            if (videoId !in pending) automatic.remove(videoId)
+        }
     }
 
     /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */
@@ -829,7 +885,10 @@ object Downloads {
      * forever as already in flight.
      */
     internal fun onStopped() {
-        synchronized(lock) { running.clear() }
+        synchronized(lock) {
+            running.keys.forEach { automatic.remove(it) }
+            running.clear()
+        }
     }
 
     /**
@@ -885,8 +944,10 @@ object Downloads {
                 val youtube = youtubeRoute(plan.track, AppSettings.downloadQuality.value)
                 transfer(context, song, Prepared(plan.videoId, plan.track, youtube, alreadyAt = null))
             }
+            LikedDownloads.savedAs(context, id, plan.track.videoId)
         } catch (e: CancellationException) {
-            clear(id)
+            // Unless it has been asked for again since, and the state is the new request's.
+            if (synchronized(lock) { id !in pending }) clear(id)
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "download failed for $id: ${e.message}", e)

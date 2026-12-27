@@ -1674,11 +1674,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // The lyrics the player settled on, handed to the lock screen so both show the same.
         viewModelScope.launch {
-            combine(_lyrics, _lyricsChecked) { lines, checked -> lines.takeIf { checked } to checked }
-                .collect { (lines, checked) ->
-                    val id = currentLyricsRequest?.videoId ?: return@collect
-                    ServiceLyrics.shown.value = if (checked) ServiceLyrics.Shown(id, lines) else null
-                }
+            combine(_lyrics, _lyricsSource, _lyricsChecked) { lines, source, checked ->
+                currentLyricsRequest?.takeIf { checked }?.let { ServiceLyrics.Shown(it.videoId, lines, source) }
+            }.collect { ServiceLyrics.shown.value = it }
         }
         // The library widget's liked row follows the account: its first few
         // Liked Music tracks while signed in, nothing once signed out.

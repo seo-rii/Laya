@@ -1,5 +1,7 @@
 package com.music.laya.ui.screens
 
+import com.music.laya.ui.components.LyricsAppearanceControls
+
 import com.music.laya.sharedui.resources.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -1322,6 +1324,18 @@ fun SettingsScreen(
                             )
                         },
                         onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
+                    )
+                }
+                val sizeLabel = stringResource(Res.string.lyrics_text_size)
+                val weightLabel = stringResource(Res.string.lyrics_text_weight)
+                val providerLabel = stringResource(Res.string.lyrics_show_provider)
+                row(sizeLabel, weightLabel, providerLabel, "lyrics", "font") {
+                    LyricsAppearanceControls(
+                        sizeLabel,
+                        weightLabel,
+                        providerLabel,
+                        stringResource(Res.string.lyrics_sample),
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
                 if (onLyricsSources != null) {

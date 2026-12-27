@@ -161,6 +161,7 @@ import com.music.laya.ui.icons.LayaIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.laya.data.canvas.CanvasSource
 import com.music.laya.data.lyrics.LyricLine
+import com.music.laya.data.lyrics.LyricTimeline
 import com.music.laya.data.lyrics.LyricsSource
 import com.music.laya.data.settings.LastPlayerScreen
 import com.music.laya.data.model.LikeStatus
@@ -848,12 +849,14 @@ fun NowPlayingScreen(
     val openListenTogetherMembers: () -> Unit = { showListenTogetherMembers = true }
 
     val syncedLyricsEnabled by PlayerSettings.syncedLyrics.collectAsStateWithLifecycle()
-    val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val timeline = remember(song.videoId, lyricsSource, lyrics) {
+        LyricTimeline.from(song.videoId, lyricsSource, lyrics)
+    }
     // A lambda, not a value: read by the lyric strip and panel in scopes of
     // their own, so a tick recomposes them and not the player around them.
-    val lyricsPlayhead = rememberLyricPlayhead(position)
+    val lyricsPlayhead = rememberLyricPlayhead(position, timeline)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
-        onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
+        onSeek(lyricsPlayhead.seekTarget(lineTimeMs))
     }
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hideSongStatus by PlayerSettings.hideSongStatus.collectAsStateWithLifecycle()

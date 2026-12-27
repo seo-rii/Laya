@@ -1132,4 +1132,10 @@
     <string name="folder_unavailable">无法再打开此文件夹。请重新选择。</string>
     <string name="stop_using_folder">停止读取此文件夹</string>
     <string name="stop_using_folder_subtitle">本地音乐将只读取 Laya 自己的文件夹</string>
+    <string name="lyrics_this_track">这首歌</string>
+    <string name="lyrics_all_tracks">所有歌曲</string>
+    <string name="lyrics_text_size">歌词大小</string>
+    <string name="lyrics_text_weight">字体粗细</string>
+    <string name="lyrics_show_provider">显示歌词来源</string>
+    <string name="lyrics_sample">一行歌词</string>
 </resources>

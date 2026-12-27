@@ -1147,4 +1147,10 @@
     <string name="folder_unavailable">Can’t open this folder any more. Choose it again.</string>
     <string name="stop_using_folder">Stop reading this folder</string>
     <string name="stop_using_folder_subtitle">Local Music goes back to Laya’s own folder</string>
+    <string name="lyrics_this_track">This track</string>
+    <string name="lyrics_all_tracks">All tracks</string>
+    <string name="lyrics_text_size">Lyrics size</string>
+    <string name="lyrics_text_weight">Font weight</string>
+    <string name="lyrics_show_provider">Show lyrics provider</string>
+    <string name="lyrics_sample">A line of music</string>
 </resources>

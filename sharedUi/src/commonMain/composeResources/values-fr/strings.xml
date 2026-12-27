@@ -1145,4 +1145,10 @@
     <string name="folder_unavailable">Impossible d’ouvrir ce dossier. Choisissez-le à nouveau.</string>
     <string name="stop_using_folder">Ne plus lire ce dossier</string>
     <string name="stop_using_folder_subtitle">Musique locale revient au seul dossier de Laya</string>
+    <string name="lyrics_this_track">Ce titre</string>
+    <string name="lyrics_all_tracks">Tous les titres</string>
+    <string name="lyrics_text_size">Taille des paroles</string>
+    <string name="lyrics_text_weight">Épaisseur de la police</string>
+    <string name="lyrics_show_provider">Afficher la source des paroles</string>
+    <string name="lyrics_sample">Une ligne de la chanson</string>
 </resources>

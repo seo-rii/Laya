@@ -1,6 +1,7 @@
 package com.music.laya.data.settings
 
 import com.music.laya.data.lyrics.LyricsSource
+import com.music.laya.data.lyrics.LyricsTuning
 import com.music.laya.playback.AutoMixArtworkPreferences
 import com.music.laya.playback.EqLayout
 import com.music.laya.playback.EqualizerPreset
@@ -538,6 +539,8 @@ object AppSettings {
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
+    lateinit var lyricsTuning: LyricsTuning
+        private set
 
     /**
      * Which language the lyrics translate button translates *into*.
@@ -979,6 +982,7 @@ object AppSettings {
      */
     fun init(settings: Settings, host: AppSettingsHost) {
         prefs = Prefs(settings)
+        lyricsTuning = LyricsTuning(settings)
         this.host = host
         readAll()
     }
@@ -996,6 +1000,7 @@ object AppSettings {
      */
     fun reload() {
         if (!this::prefs.isInitialized) return
+        lyricsTuning.reload()
         readAll()
     }
 

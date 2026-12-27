@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilterChip
+import com.music.laya.data.libraryIndex
+import com.music.laya.data.libraryMatches
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -153,10 +157,17 @@ class LocalFolder(
         onSongSwipe: (Song) -> Unit,
     ): LazyListScope.(Int) -> Unit {
         val groups = rememberLocalFolderGroups(browseId, this, state.tab, rawSongs, query)
+        val letters = remember(queue) { queue.map { libraryIndex(it.title) }.distinct().sorted() }
+        var initial by remember(browseId, state.tab, query) { mutableStateOf<Char?>(null) }
+        val active = initial?.takeIf { it in letters && letters.size > 1 && !state.selecting }
+        val filtered = remember(queue, active) {
+            if (active == null) queue else queue.filter { libraryIndex(it.title) == active }
+        }
         return { columns ->
             localFolderItems(
-                this@LocalFolder, state, queue, groups, query, columns, palette,
+                this@LocalFolder, state, filtered, groups, query, columns, palette,
                 currentSong, isPlaying, onSongClick, onSongLongPress, onSongSwipe,
+                letters, active, { initial = if (it == active) null else it },
             )
         }
     }
@@ -234,8 +245,7 @@ fun rememberLocalFolderGroups(
     query: String,
 ): List<LocalGroup> = remember(browseId, tab, songs, folder.collections, query) {
     fun LocalGroup.matches() = query.isBlank() ||
-        title.contains(query, ignoreCase = true) ||
-        subtitle.contains(query, ignoreCase = true)
+        libraryMatches(title, query) || libraryMatches(subtitle, query)
     when (tab) {
         LocalFolderTab.SONGS -> emptyList()
         LocalFolderTab.ARTISTS -> LocalGroups.artistsOf(browseId, songs).filter { it.matches() }
@@ -264,6 +274,9 @@ internal fun LazyListScope.localFolderItems(
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
+    letters: List<Char>,
+    active: Char?,
+    onLetter: (Char) -> Unit,
 ) {
     item(key = "folder-tabs") {
         SegmentedControl(
@@ -278,6 +291,22 @@ internal fun LazyListScope.localFolderItems(
         )
     }
 
+    if (state.tab == LocalFolderTab.SONGS && letters.size > 1 && !state.selecting) {
+        item(key = "folder-title-index") {
+            LazyRow(
+                modifier = Modifier.padding(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(letters) { letter ->
+                    FilterChip(
+                        selected = letter == active,
+                        onClick = { onLetter(letter) },
+                        label = { Text(letter.toString()) },
+                    )
+                }
+            }
+        }
+    }
     val grid = folder.viewType == LibraryViewType.GRID
     val empty = when (state.tab) {
         LocalFolderTab.SONGS -> songs.isEmpty()

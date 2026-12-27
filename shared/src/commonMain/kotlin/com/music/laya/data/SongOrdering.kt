@@ -14,9 +14,8 @@ import kotlinx.coroutines.flow.update
  * same tracks a folder would.
  */
 fun Song.matchesSearch(query: String): Boolean =
-    title.contains(query, ignoreCase = true) ||
-        artist.contains(query, ignoreCase = true) ||
-        albumName?.contains(query, ignoreCase = true) == true
+    libraryMatches(title, query) || libraryMatches(artist, query) ||
+        albumName?.let { libraryMatches(it, query) } == true
 
 /** A device folder's running order, per the sort its top bar menu picked. */
 fun List<Song>.sortedForLibrary(order: LocalMusicSort): List<Song> = when (order) {

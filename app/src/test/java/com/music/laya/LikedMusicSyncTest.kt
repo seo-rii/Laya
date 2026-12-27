@@ -7,6 +7,7 @@ import com.music.laya.data.innertube.InnertubeParser
 import com.music.laya.data.model.LikeStatus
 import com.music.laya.data.model.Song
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -187,6 +188,28 @@ class LikedMusicSyncTest {
 
         // The second page's ids must not have been seeded after cancellation.
         assertEquals(setOf("v0", "v1", "v2"), LikeState.overrides.value.keys)
+    }
+
+    @Test
+    fun `a noncooperative response cannot seed likes after cancellation`() = runBlocking {
+        LikeState.clear()
+        launch {
+            YtMusicRepository.syncLikedMusic("t0") {
+                cancel()
+                SongPage(songs = songs(2, 0), continuation = null)
+            }
+        }.join()
+        assertTrue(LikeState.overrides.value.isEmpty())
+    }
+
+    @Test
+    fun `blank continuations do not request an extra page`() = runBlocking {
+        val requested = mutableListOf<String>()
+        YtMusicRepository.syncLikedMusic("first") { token ->
+            requested.add(token)
+            SongPage(songs = emptyList(), continuation = "  ")
+        }
+        assertEquals(listOf("first"), requested)
     }
 
     // ---- B. Missing like button means no stated rating ----------------------

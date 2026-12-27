@@ -23,6 +23,10 @@ internal object DesktopWindowVisibility {
     @Volatile
     var keepRunningWhenClosed: Boolean = false
 
+    /** Set on the way out, which takes a few seconds: from then on there is no window to bring back. */
+    @Volatile
+    var quitting: Boolean = false
+
     private var windowRef: WeakReference<Window>? = null
     private var isListenerInstalled = false
 

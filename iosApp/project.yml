@@ -39,6 +39,7 @@ targets:
       - framework: Vendor/GoogleCast.xcframework
         embed: true
       - sdk: Photos.framework
+      - sdk: CarPlay.framework
       - target: LayaWidgets
         embed: true
     settings:
@@ -46,7 +47,9 @@ targets:
         # Checked-in plist; XcodeGen's `info:` key would overwrite it.
         INFOPLIST_FILE: iosApp/Info.plist
         # The App Group the widgets read the snapshot from (LayaWidgetStore).
-        CODE_SIGN_ENTITLEMENTS: iosApp/iosApp.entitlements
+        # Only profiles approved for CarPlay Audio should override this (see CarPlay.md).
+        LAYA_APP_ENTITLEMENTS: iosApp/iosApp.entitlements
+        CODE_SIGN_ENTITLEMENTS: "$(LAYA_APP_ENTITLEMENTS)"
         GENERATE_INFOPLIST_FILE: NO
         PRODUCT_NAME: Laya
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

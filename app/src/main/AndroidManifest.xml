@@ -70,6 +70,7 @@
 
     <application
         android:name=".LayaApplication"
+        android:enableOnBackInvokedCallback="true"
         android:allowBackup="true"
         android:appCategory="audio"
         android:usesCleartextTraffic="false"

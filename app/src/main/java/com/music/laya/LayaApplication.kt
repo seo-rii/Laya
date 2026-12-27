@@ -52,6 +52,7 @@ import com.music.laya.download.Downloads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
 import okio.Path.Companion.toOkioPath
 import kotlin.concurrent.thread
 
@@ -180,6 +181,11 @@ class LayaApplication : Application(), SingletonImageLoader.Factory {
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            AppSettings.colorBackground.drop(1).collect {
+                com.music.laya.widget.MediaWidget.refresh(this@LayaApplication)
+            }
+        }
         // Automix's and karaoke's models, downloaded when each is first switched on, into
         // filesDir: where earlier builds unpacked the bundled copies, so an update keeps them.
         com.music.laya.playback.ModelDownloads.install(

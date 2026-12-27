@@ -1598,7 +1598,14 @@ fun NowPlayingScreen(
     // layouts end on, and the only thing in the landscape player's left column
     // besides the sleeve.
     val playerActions: @Composable () -> Unit = {
+        // One route subscription for the glyph and the caption below it.
+        val activeOutput = rememberAudioOutputs().firstOrNull { it.isActive }
+        // A cast device or a watch plays the track itself, while this device's own route stays where it was.
+        val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
+        val watch by PlayerPlatform.host.watchOutput.collectAsStateWithLifecycle()
         PlayerActionRow(
+            outputKind = if (cast.connectedName != null || watch.active) AudioOutputKind.OTHER
+                else activeOutput?.kind ?: AudioOutputKind.PHONE,
             lyricsOpen = lyricsOpen,
             queueOpen = queueOpen,
             shuffleEnabled = shuffleEnabled,
@@ -1621,7 +1628,7 @@ fun NowPlayingScreen(
             contentAlignment = Alignment.TopCenter,
         ) {
             OutputCaption(
-                accountName = accountName,
+                outputName = audioOutputName(activeOutput, accountName),
                 onOpenOutput = openAudioOutput,
                 onOpenMembers = openListenTogetherMembers,
             )

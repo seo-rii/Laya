@@ -736,6 +736,7 @@ internal fun VolumeRow(
  */
 @Composable
 internal fun PlayerActionRow(
+    outputKind: AudioOutputKind,
     lyricsOpen: Boolean,
     queueOpen: Boolean,
     shuffleEnabled: Boolean,
@@ -861,6 +862,7 @@ internal fun PlayerActionRow(
                     }
                 } else {
                     OutputPartyPill(
+                        outputKind = outputKind,
                         onOutput = onOpenOutput,
                         onParty = onListenTogether,
                         onOpenMembers = onOpenListenTogetherMembers,
@@ -1075,6 +1077,7 @@ private fun PillDivider() {
  */
 @Composable
 private fun OutputPartyPill(
+    outputKind: AudioOutputKind,
     onOutput: () -> Unit,
     onParty: () -> Unit,
     /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
@@ -1084,7 +1087,7 @@ private fun OutputPartyPill(
     val badge = rememberPartyBadge()
     Pill {
         PillSegment(
-            icon = Icons.Rounded.Headphones,
+            icon = audioOutputIcon(outputKind),
             iconSize = PILL_HEADPHONES_SIZE,
             contentDescription = stringResource(Res.string.audio_output),
             onClick = onOutput,
@@ -1249,13 +1252,12 @@ private fun PillSegment(
  */
 @Composable
 internal fun OutputCaption(
-    accountName: String?,
+    outputName: String,
     onOpenOutput: () -> Unit,
     /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
     onOpenMembers: () -> Unit,
 ) {
     val badge = rememberPartyBadge()
-    val outputName = rememberAudioOutputName(accountName)
     val outputFormat by PlayerPlatform.host.outputFormat.collectAsStateWithLifecycle()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     // What the route is *capable* of, read off the negotiated AudioTrack —

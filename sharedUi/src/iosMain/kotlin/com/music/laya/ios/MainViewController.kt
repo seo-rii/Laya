@@ -40,9 +40,11 @@ import kotlinx.coroutines.launch
 
 private const val IMAGE_CACHE_BYTES = 100L * 1024 * 1024
 
-/** Entry point called from Swift: hosts the UI with the Swift-side AVFoundation [engine]; [onStatusBarLight] tells the host VC which status bar icon colour the screen needs. */
-@OptIn(ExperimentalComposeUiApi::class)
-fun MainViewController(engine: AudioEngine, cast: CastNative, onStatusBarLight: (Boolean) -> Unit): UIViewController {
+// Both scene delegates run on the main thread. A car can launch first, without a phone window.
+private var playbackReady = false
+
+internal fun prepareIosPlayback(engine: AudioEngine, cast: CastNative) {
+    if (playbackReady) return
     // Not NSLog: Kotlin strings passed through its C varargs crash (EXC_BAD_ACCESS).
     DebugLog.sink = DebugLog.Sink { level, tag, message, error -> println("$tag/$level: $message ${error ?: ""}") }
     TrackLog.echo = { level, tag, message, error -> println("$tag/$level: $message ${error ?: ""}") }
@@ -132,6 +134,13 @@ fun MainViewController(engine: AudioEngine, cast: CastNative, onStatusBarLight: 
     PlayerPlatform.install(IosPlayerHost)
     IosRoute.engine = engine
     IosCast.install(cast)
+    playbackReady = true
+}
+
+/** Entry point called from Swift: hosts the UI with the Swift-side AVFoundation [engine]; [onStatusBarLight] tells the host VC which status bar icon colour the screen needs. */
+@OptIn(ExperimentalComposeUiApi::class)
+fun MainViewController(engine: AudioEngine, cast: CastNative, onStatusBarLight: (Boolean) -> Unit): UIViewController {
+    prepareIosPlayback(engine, cast)
     // Same bundled SF Pro Display Android installs in LayaApplication; read up front so the theme sees it on first composition.
     SFProDisplay = FontFamily(
         mapOf(400 to "regular", 500 to "medium", 600 to "semibold", 700 to "bold", 800 to "heavy").map { (w, n) ->

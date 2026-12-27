@@ -518,7 +518,7 @@ private fun OutputRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = iconFor(device.kind),
+                imageVector = audioOutputIcon(device.kind),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = if (active) 1f else 0.7f),
                 modifier = Modifier.size(21.dp),
@@ -620,7 +620,7 @@ private fun VolumeRow(routeKey: Any) {
     }
 }
 
-private fun iconFor(kind: AudioOutputKind): ImageVector = when (kind) {
+internal fun audioOutputIcon(kind: AudioOutputKind): ImageVector = when (kind) {
     AudioOutputKind.PHONE -> Icons.Rounded.PhoneAndroid
     AudioOutputKind.WIRED -> Icons.Rounded.Headphones
     AudioOutputKind.USB -> Icons.Rounded.Usb

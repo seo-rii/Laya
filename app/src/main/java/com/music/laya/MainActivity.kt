@@ -1,5 +1,6 @@
 package com.music.laya
 
+import com.music.laya.ui.components.LocalOpenLosslessSources
 import com.music.laya.ui.addsongs.AddSongsDialog
 import com.music.laya.data.model.ROW_ART_PX
 import com.music.laya.data.model.artworkAt
@@ -4476,7 +4477,13 @@ private fun LayaApp(
                             playerSheetMotion.laidOut = true
                         },
                 ) {
-                    CompositionLocalProvider(LocalPlayerDock provides activeDock) {
+                    CompositionLocalProvider(
+                        LocalPlayerDock provides activeDock,
+                        LocalOpenLosslessSources provides {
+                            dismissPlayer()
+                            navigator.push(AppRoute.Sources)
+                        },
+                    ) {
                         nowPlaying(playerSong)
                     }
                 }

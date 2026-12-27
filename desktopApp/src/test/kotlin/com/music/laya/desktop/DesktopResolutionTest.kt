@@ -1,5 +1,7 @@
 package com.music.laya.desktop
 
+import com.music.laya.data.LosslessStatus
+import kotlin.test.assertNull
 import com.music.laya.data.model.Song
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -15,6 +17,22 @@ import kotlin.test.assertTrue
 class DesktopResolutionTest {
     private val source = DesktopSourceConfig("catalogue", DesktopSourceKind.ADDON)
     private val song = Song("module:id", "Song", "Artist", null)
+
+    @Test
+    fun `a rate limit on the upcoming deck stays with the promoted request`() = runBlocking {
+        val decks = DesktopDeckResolutions(this)
+        try {
+            val incoming = decks.prepareNext()
+            incoming.matches(song.videoId, source) { throw DesktopAddonUnavailable("private", 429) }.await()
+            assertNull(decks.current.lossless.fallback.value)
+            decks.promote(incoming)
+            assertEquals(LosslessStatus.RATE_LIMITED, decks.current.lossless.fallback.value)
+            assertNull(decks.replaceCurrent().lossless.fallback.value)
+        } finally {
+            decks.clearNext()
+            decks.current.cancel()
+        }
+    }
 
     @Test
     fun `the first race and its upgrade join a single catalogue lookup`() = runBlocking {
@@ -90,6 +108,19 @@ class DesktopResolutionTest {
         assertFalse(failed.copy(isLoading = true).canRetry)
         assertFalse(failed.copy(streamFormat = DesktopStreamFormat()).canRetry)
         assertFalse(failed.copy(error = null).canRetry)
+    }
+
+    @Test
+    fun aVersionSwitchReportsApartFromThePlayingTrackAndEndsWithIt() = runBlocking {
+        val decks = DesktopDeckResolutions(this)
+        val playing = decks.current
+        val switch = DesktopResolution(playing)
+        switch.matches("video", source) { throw java.io.IOException("offline") }.await()
+        assertEquals(LosslessStatus.NETWORK_ERROR, switch.lossless.fallback.value)
+        assertNull(playing.lossless.fallback.value)
+        decks.replaceCurrent()
+        assertFalse(switch.isActive)
+        decks.current.cancel()
     }
 
     @Test
